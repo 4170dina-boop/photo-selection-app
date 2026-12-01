@@ -14,6 +14,7 @@ import { applyRowGuard } from '@/lib/rowGuard';
 import { fetchClientGender, parseGenderInput, saveClientGender } from '@/lib/gender';
 import { fetchGalleryLanguageOrDefault, parseLanguageInput, saveGalleryLanguage } from '@/lib/i18n/galleryLanguage';
 import { fetchPersonalNote, savePersonalNote, deletePersonalNote } from '@/lib/personalNote';
+import { saveReadyBy } from '@/lib/readyByStore';
 
 // עריכה/מחיקה של גלריה קיימת, בדיוק כמו app/api/galleries/route.ts (יצירה) -
 // רץ עם session הצלם (לא service key), כך שה-RLS הקיים כבר דואג שאי אפשר
@@ -318,6 +319,8 @@ export async function DELETE(req: NextRequest, { params }: { params: { id: strin
   // אוטומטית את כל תתי-התיקיות (thumbs/, final/). הבעלות כבר אומתה למעלה מול
   // ה-DB (loadOwnedGallery).
   await deletePersonalNote(gallery.id);
+  // "מוכן עד" (lib/readyByStore.ts) - best-effort, שלא תיחסם מחיקת הגלריה
+  await saveReadyBy(gallery.id, null).catch(() => {});
 
   const { error: deleteError } = await supabase.from('galleries').delete().eq('id', gallery.id);
   if (deleteError) {

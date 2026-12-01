@@ -6,6 +6,7 @@ import { fetchGiftPhotos } from '@/lib/giftQueries';
 import { isGalleryExpired } from '@/lib/galleryAccess';
 import { fetchClientGender } from '@/lib/gender';
 import { fetchGalleryLanguageOrDefault } from '@/lib/i18n/galleryLanguage';
+import { setAutomaticReadyBy } from '@/lib/readyByStore';
 
 const supabaseAdmin = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL as string,
@@ -86,6 +87,14 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
     if (!claimed || claimed.length === 0) {
       // בקשה מקבילה כבר סיימה - התוצאה זהה מבחינת הלקוחה, בלי מייל כפול
       return NextResponse.json({ success: true });
+    }
+
+    // "מוכן עד" (lib/readyBy.ts) - רק אם הצלמת הגדירה ימי עבודה, ולא דורס
+    // תאריך ידני. best-effort: הלקוחה כבר סיימה, שגיאה כאן לא מפילה את הסיום.
+    try {
+      await setAutomaticReadyBy(galleryId, gallery.photographer_id);
+    } catch (err) {
+      console.error('[finish] חישוב "מוכן עד" נכשל:', err);
     }
 
     const filenames = billableRows

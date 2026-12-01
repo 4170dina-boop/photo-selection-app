@@ -24,6 +24,7 @@ import { normalizeLang, type Lang } from '@/lib/i18n/types';
 import { normalizeGender, type Gender } from '@/lib/gender';
 import ExtensionRequestsPanel from '@/components/ExtensionRequestsPanel';
 import EmailSelectionPanel from '@/components/EmailSelectionPanel';
+import ReadyBySection from '@/components/ReadyBySection';
 import { MANUAL_EMAIL_COOLDOWN_SECONDS, formatCooldownLeft } from '@/lib/manualEmailCooldown';
 import { FREE_DELIVERED_PHOTO_LIMIT } from '@/lib/deliveredPhotoLimit';
 import { escapeHtml } from '@/lib/htmlEscape';
@@ -635,6 +636,9 @@ export default function EditGalleryPage({ params }: EditGalleryPageProps) {
           if (newStatus) setStatus(newStatus);
         }}
       />
+
+      {/* "מוכן עד" - התאריך שהלקוחה רואה אחרי שליחת הבחירה (lib/readyBy.ts) */}
+      <ReadyBySection galleryId={galleryId} completed={status === 'completed' && !reopenedForSelectionAt} />
 
       <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
         <label style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>

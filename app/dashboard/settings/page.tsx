@@ -32,6 +32,8 @@ export default function SettingsPage() {
   const [defaultExtraPhotoPrice, setDefaultExtraPhotoPrice] = useState('0');
   const [reminderDaysDefault, setReminderDaysDefault] = useState('5');
   const [reviewLink, setReviewLink] = useState('');
+  // ימי עבודה ל"מוכן עד" (lib/readyBy.ts) - ריק = כבוי
+  const [readyDays, setReadyDays] = useState('');
   const [shootReminderDays, setShootReminderDays] = useState('1');
   const [shootDailySummaryEnabled, setShootDailySummaryEnabled] = useState(true);
   const [uploadingLogo, setUploadingLogo] = useState(false);
@@ -84,6 +86,7 @@ export default function SettingsPage() {
         setDefaultBasePrice(String(data.default_base_price ?? 0));
         setDefaultExtraPhotoPrice(String(data.default_extra_photo_price ?? 0));
         setReminderDaysDefault(String(data.reminder_days_default ?? 5));
+        setReadyDays(data.ready_days ? String(data.ready_days) : '');
         setReviewLink(data.review_link ?? '');
         setShootReminderDays(String(data.shoot_reminder_days ?? 1));
         setShootDailySummaryEnabled(data.shoot_daily_summary_enabled ?? true);
@@ -198,6 +201,7 @@ export default function SettingsPage() {
         defaultExtraPhotoPrice: numberOrNull(defaultExtraPhotoPrice),
         reminderDaysDefault: numberOrNull(reminderDaysDefault),
         reviewLink: reviewLink.trim() || null,
+        readyDays: readyDays.trim() || null,
         shootReminderDays: numberOrNull(shootReminderDays),
         shootDailySummaryEnabled,
         // אמצעי התשלום נשמרים בבלוק נפרד (components/PaymentMethodsSettings.tsx)
@@ -392,6 +396,25 @@ export default function SettingsPage() {
           <span style={{ color: theme.textFaint, fontSize: 12, display: 'block', marginTop: '0.5rem' }}>
             כמה ימים לפני שהגלריה פגה נשלחת ללקוחה תזכורת אוטומטית (חד-פעמית) - בנוסף
             אפשר תמיד לשלוח תזכורת נוספת ידנית מדף עריכת הגלריה.
+          </span>
+        </div>
+
+        <div style={{ borderTop: `1px solid ${theme.border}`, paddingTop: '1rem', marginTop: '0.25rem' }}>
+          <label style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+            כמה ימי עבודה לוקחת העריכה?
+            <input
+              type="number"
+              min={1}
+              max={120}
+              value={readyDays}
+              onChange={(e) => setReadyDays(e.target.value)}
+              placeholder="למשל 14"
+              style={{ ...inputStyle, maxWidth: 120 }}
+            />
+          </label>
+          <span style={{ color: theme.textFaint, fontSize: 12, display: 'block', marginTop: '0.5rem' }}>
+            אחרי שהלקוחה שולחת את הבחירה היא תראה בגלריה: &quot;התמונות שלך יהיו מוכנות בעז״ה בלנ״ד עד...&quot;.
+            נספרים רק ימים א׳-ה׳, בלי חגים. אפשר לשנות את התאריך לכל גלריה בדף העריכה. ריק = לא מוצג תאריך.
           </span>
         </div>
 

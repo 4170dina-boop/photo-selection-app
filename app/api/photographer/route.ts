@@ -6,6 +6,8 @@ import { isMissingColumnError } from '@/lib/gender';
 import { parseBankDetails, parsePaymentUrl } from '@/lib/paymentLinks';
 import { legacyColumnsFromMethods, parsePaymentMethodsInput } from '@/lib/paymentMethods';
 import { loadPaymentMethods } from '@/lib/paymentMethodsQuery';
+import { MAX_READY_DAYS, parseReadyDays } from '@/lib/readyBy';
+import { fetchReadyDays, saveReadyDays } from '@/lib/readyByStore';
 
 // פרופיל הצלמת המחוברת - watermark_text (מוטבע על תצוגות התמונות, ראו
 // lib/watermark.ts), brand_color, logo_url, וברירות המחדל למילוי אוטומטי
@@ -61,7 +63,15 @@ export async function GET(req: NextRequest) {
   // 'methods' = הכל נשמר; 'legacy' = רק בנק/ביט/PayBox נשמרים; 'none' = כלום.
   const { methods, source } = await loadPaymentMethods(supabase, photographer.id);
 
-  return NextResponse.json({ ...photographer, ...paymentFields, payment_methods: methods, payment_methods_source: source });
+  // ימי עבודה ל"מוכן עד" (lib/readyBy.ts) - ב-app_settings, best-effort
+  let readyDays: number | null = null;
+  try {
+    readyDays = await fetchReadyDays(photographer.id);
+  } catch {
+    readyDays = null;
+  }
+
+  return NextResponse.json({ ...photographer, ...paymentFields, payment_methods: methods, payment_methods_source: source, ready_days: readyDays });
 }
 
 export async function PATCH(req: NextRequest) {
@@ -90,6 +100,8 @@ export async function PATCH(req: NextRequest) {
     paymentPayboxUrl?: string | null;
     paymentBankDetails?: string | null;
     paymentMethods?: unknown;
+    // ימי עבודה ל"מוכן עד" - null/ריק = כבוי
+    readyDays?: number | string | null;
   };
   try {
     body = await req.json();
@@ -212,6 +224,18 @@ export async function PATCH(req: NextRequest) {
   }
 
   // אמצעי תשלום (lib/paymentMethods.ts) - נשמרים בנפרד אחרי שאר ההגדרות
+  // ימי עבודה ל"מוכן עד" (lib/readyBy.ts) - ריק/null = כבוי, אחרת 1..MAX_READY_DAYS
+  let readyDaysUpdate: { value: number | null } | null = null;
+  if ('readyDays' in body) {
+    const raw = body.readyDays;
+    const empty = raw === null || raw === undefined || (typeof raw === 'string' && raw.trim() === '') || raw === 0 || raw === '0';
+    const parsed = parseReadyDays(raw);
+    if (!empty && parsed === null) {
+      return NextResponse.json({ error: `ימי עבודה לעריכה: מספר שלם בין 1 ל-${MAX_READY_DAYS}, או ריק כדי לכבות` }, { status: 400 });
+    }
+    readyDaysUpdate = { value: empty ? null : parsed };
+  }
+
   let paymentMethods: ReturnType<typeof parsePaymentMethodsInput> | null = null;
   if ('paymentMethods' in body) {
     paymentMethods = parsePaymentMethodsInput(body.paymentMethods);
@@ -226,6 +250,18 @@ export async function PATCH(req: NextRequest) {
 
     if (error) {
       return NextResponse.json({ error: 'עדכון הפרופיל נכשל' }, { status: 500 });
+    }
+  }
+
+  if (readyDaysUpdate) {
+    const { data: me } = await supabase.from('photographers').select('id').eq('auth_user_id', user.id).single();
+    if (!me) {
+      return NextResponse.json({ error: 'לא נמצא פרופיל צלם' }, { status: 404 });
+    }
+    try {
+      await saveReadyDays(me.id, readyDaysUpdate.value);
+    } catch {
+      return NextResponse.json({ error: 'שמירת ימי העבודה לעריכה נכשלה' }, { status: 500 });
     }
   }
 

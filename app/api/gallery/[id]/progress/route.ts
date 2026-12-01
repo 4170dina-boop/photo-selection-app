@@ -8,6 +8,7 @@ import { computeClientProgress } from '@/lib/clientProgress';
 import { computeClientPayAmount } from '@/lib/paymentLinks';
 import { clientPaymentMethods, isPaymentMethodType, type PaymentMethod, type PaymentMethodType } from '@/lib/paymentMethods';
 import { loadPaymentMethods } from '@/lib/paymentMethodsQuery';
+import { fetchReadyBy } from '@/lib/readyByStore';
 
 // "מה הבא?" ללקוחה אחרי הבחירה (components/ClientProgressTracker.tsx) + אמצעי
 // התשלום של הצלמת ובחירת הלקוחה (components/ClientPayButton.tsx, lib/paymentMethods.ts).
@@ -94,7 +95,19 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
     }
   }
 
+  // "מוכן עד" (lib/readyBy.ts) - רק אחרי שהבחירה נשלחה ועד שהתמונות נמסרו.
+  // best-effort: שגיאה = בלי תאריך, לא מפילה את הבקשה.
+  let readyBy: string | null = null;
+  if (progress && progress.current !== 'ready' && gallery.status === 'completed' && !gallery.reopened_for_selection_at) {
+    try {
+      readyBy = (await fetchReadyBy(galleryId))?.date ?? null;
+    } catch {
+      readyBy = null;
+    }
+  }
+
   return NextResponse.json({
+    readyBy,
     status: gallery.status,
     editingStarted,
     delivered,

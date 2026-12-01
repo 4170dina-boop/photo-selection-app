@@ -3,6 +3,7 @@
 import React from 'react';
 import { theme, goldButtonStyle } from '@/lib/theme';
 import { formatIsraelDate } from '@/lib/israelTime';
+import { readyByClientText } from '@/lib/readyBy';
 import type { ClientProgressStep } from '@/lib/clientProgress';
 import { useClientGalleryProgress } from '@/components/useClientGalleryProgress';
 import { ClientPayPanel } from '@/components/ClientPayButton';
@@ -102,6 +103,17 @@ export default function ClientProgressTracker({ galleryId, photographerName = nu
       <p role="status" style={{ color: theme.textMuted, fontSize: 14, lineHeight: 1.7, maxWidth: 420, margin: '0.85rem auto 0' }}>
         {copy}
       </p>
+
+      {progress.current !== 'ready' && data.readyBy && (
+        <p
+          style={{
+            color: theme.text, fontSize: 14, lineHeight: 1.6, maxWidth: 420, margin: '0.6rem auto 0',
+            padding: '0.5rem 0.75rem', borderRadius: 10, background: `${accent}14`, border: `1px solid ${accent}55`,
+          }}
+        >
+          {readyByClientText(data.readyBy)}
+        </p>
+      )}
 
       {progress.current === 'ready' && data.deliveredAt && (
         <p style={{ color: theme.textFaint, fontSize: 12, margin: '0.25rem 0 0' }}>{STRINGS.deliveredOn(formatIsraelDate(data.deliveredAt))}</p>

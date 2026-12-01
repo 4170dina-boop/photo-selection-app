@@ -15,6 +15,8 @@ export interface ClientGalleryProgress {
   deliveredAt: string | null;
   deliveredCount: number;
   progress: ClientProgressState | null;
+  // "מוכן עד" (lib/readyBy.ts) - YYYY-MM-DD, רק אחרי שליחת הבחירה ועד המסירה
+  readyBy?: string | null;
   // null = לא בעלים, או שהצלמת לא הפעילה אמצעי תשלום (lib/paymentMethods.ts).
   // choice = מה שהלקוחה כבר בחרה ב"איך נוח לך לשלם?" (null = עוד לא)
   payment: { amount: number; settled: boolean; methods: PaymentMethod[]; choice: PaymentMethodType | null } | null;
