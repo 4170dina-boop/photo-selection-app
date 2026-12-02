@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { createClient as createAdminClient } from '@supabase/supabase-js';
 import { createClient } from '@/lib/supabase/server';
 import { isSandboxFromAddress, RESEND_SANDBOX_FROM } from '@/lib/setupChecklist';
+import { isGmailConfigured } from '@/lib/gmailTransport';
 
 // אילו יכולות מערכת מוגדרות בשרת (משתני סביבה) - לרשימת השלמת ההגדרות
 // (components/SetupChecklist.tsx). מחזירים רק בוליאנים, אף פעם לא את המפתחות
@@ -33,10 +34,12 @@ export async function GET() {
     return NextResponse.json({ error: 'לא מחוברת' }, { status: 401 });
   }
 
-  const email = !!process.env.RESEND_API_KEY;
+  // Gmail (lib/gmailTransport.ts) שולח לכל נמען - לא sandbox
+  const gmail = isGmailConfigured();
+  const email = gmail || !!process.env.RESEND_API_KEY;
   return NextResponse.json({
     ai: !!process.env.ANTHROPIC_API_KEY,
     email,
-    emailSandbox: email ? await emailSandbox() : null,
+    emailSandbox: gmail ? false : email ? await emailSandbox() : null,
   });
 }

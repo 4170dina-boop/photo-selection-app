@@ -5,6 +5,7 @@ import { googleMapsUrl, wazeUrl } from '@/lib/navLinks';
 import { DEFAULT_CLIENT_GENDER, gt, type Gender } from '@/lib/gender';
 import { DEFAULT_LANG, formatDateWithHebrew, formatGalleryDate, langDir, t, type Lang, type MessageKey } from '@/lib/i18n';
 import { escapeHtml, safeHref } from '@/lib/htmlEscape';
+import { gmailConfig, sendViaGmail } from '@/lib/gmailTransport';
 
 // שליחת מייל דרך Resend (REST API ישיר, בלי SDK נוסף). אם RESEND_API_KEY לא
 // מוגדר - לא זורקים שגיאה, רק מדלגים ומדפיסים אזהרה. כך גם app/api/cron/tick/route.ts
@@ -348,6 +349,21 @@ async function postToResend(payload: string, timeoutMs = RESEND_TIMEOUT_MS): Pro
 // { sent: false, error }. קריטי ל-cron: חריגה כאן הייתה משאירה שורות "תפוסות"
 // (reminder_sent_at וכו') ומפילה את כל השלבים שאחריה.
 async function sendEmail(to: string, subject: string, html: string, options: SendOptions = {}): Promise<SendResult> {
+  // Gmail (lib/gmailTransport.ts) קודם ל-Resend כשהוא מוגדר - למי שאין עדיין
+  // דומיין מאומת. השולח הוא תמיד כתובת ה-Gmail, רק שם התצוגה משתנה.
+  const gmail = gmailConfig();
+  if (gmail) {
+    return sendViaGmail(gmail, {
+      to,
+      subject,
+      html,
+      from: buildFromHeader(gmail.user, options.fromName),
+      replyTo: options.replyTo,
+      attachments: options.attachments,
+      timeoutMs: options.timeoutMs,
+    });
+  }
+
   if (!RESEND_API_KEY) {
     console.warn(`[email] RESEND_API_KEY לא מוגדר - מדלג על שליחת מייל ל-${to}`);
     return { sent: false, error: 'RESEND_API_KEY not configured' };

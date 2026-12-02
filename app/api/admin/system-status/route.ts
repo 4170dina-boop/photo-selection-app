@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { createClient as createAdminClient } from '@supabase/supabase-js';
 import { adminLockedToUserId, requireAdmin } from '@/lib/requireAdmin';
 import { isSandboxFromAddress, RESEND_SANDBOX_FROM } from '@/lib/setupChecklist';
+import { gmailConfig } from '@/lib/gmailTransport';
 
 // מצב הגדרות המערכת לקטע "⚙️ הגדרות מערכת" בדף הניהול (components/SystemSetupGuide.tsx).
 // למנהלת בלבד. לא מחזירים מפתחות - רק האם הם מוגדרים, ואת שמות הדומיינים
@@ -36,12 +37,15 @@ export async function GET(req: Request) {
   const r2Endpoint =
     process.env.R2_ENDPOINT_OVERRIDE ||
     (process.env.R2_ACCOUNT_ID ? `https://${process.env.R2_ACCOUNT_ID}.r2.cloudflarestorage.com` : null);
-  const from = process.env.RESEND_API_KEY ? await fromAddress() : null;
+  // Gmail (lib/gmailTransport.ts) קודם ל-Resend כשהוא מוגדר, ושולח לכל נמען
+  const gmail = gmailConfig();
+  const from = gmail ? gmail.user : process.env.RESEND_API_KEY ? await fromAddress() : null;
 
   return NextResponse.json({
     ai: !!process.env.ANTHROPIC_API_KEY,
-    emailKey: !!process.env.RESEND_API_KEY,
-    emailSandbox: from ? isSandboxFromAddress(from) : null,
+    emailKey: !!gmail || !!process.env.RESEND_API_KEY,
+    emailSandbox: gmail ? false : from ? isSandboxFromAddress(from) : null,
+    emailProvider: gmail ? 'gmail' : process.env.RESEND_API_KEY ? 'resend' : null,
     fromAddress: from,
     adminLocked: adminLockedToUserId(),
     userId: admin.id,

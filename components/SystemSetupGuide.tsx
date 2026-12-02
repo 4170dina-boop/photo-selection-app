@@ -7,6 +7,7 @@ interface SystemStatus {
   ai: boolean;
   emailKey: boolean;
   emailSandbox: boolean | null;
+  emailProvider?: 'gmail' | 'resend' | null;
   fromAddress: string | null;
   adminLocked: boolean;
   userId: string;
@@ -58,15 +59,20 @@ export default function SystemSetupGuide() {
         />
         <Card
           ok={emailOk}
-          title="✉️ מיילים ללקוחות (דומיין ב-Resend)"
+          title="✉️ מיילים ללקוחות"
           what={
-            !status.emailKey
-              ? 'חסר מפתח Resend - כרגע לא נשלחים מיילים בכלל.'
-              : status.emailSandbox
-                ? `המיילים נשלחים מהכתובת ${status.fromAddress} - ממנה Resend שולח רק אלייך, לא ללקוחות.`
-                : `המיילים נשלחים מ-${status.fromAddress}.`
+            status.emailProvider === 'gmail'
+              ? `המיילים נשלחים דרך Gmail מ-${status.fromAddress} (עד כ-500 מיילים ביום). אפשר לעבור לדומיין משלך בהמשך.`
+              : !status.emailKey
+                ? 'לא מוגדר שירות מייל - כרגע לא נשלחים מיילים בכלל.'
+                : status.emailSandbox
+                  ? `המיילים נשלחים מהכתובת ${status.fromAddress} - ממנה Resend שולח רק אלייך, לא ללקוחות.`
+                  : `המיילים נשלחים מ-${status.fromAddress}.`
           }
-          steps={[
+          steps={status.emailProvider === 'gmail' ? [] : [
+            <><b>הדרך המהירה, בלי דומיין - Gmail:</b> ב-<A href="https://myaccount.google.com/apppasswords">myaccount.google.com/apppasswords</A> יוצרים &quot;סיסמת אפליקציה&quot; (צריך אימות דו-שלבי פעיל בחשבון).</>,
+            <>ב-Vercel מוסיפים <Code>GMAIL_USER</Code> (כתובת ה-Gmail) ו-<Code>GMAIL_APP_PASSWORD</Code> (16 התווים), ואז Redeploy.</>,
+            <><b>או, לדומיין משלך דרך Resend:</b></>,
             ...(!status.emailKey
               ? [<>ב-<A href="https://resend.com/api-keys">resend.com ← API Keys</A> יוצרים מפתח, ומוסיפים אותו ב-Vercel בשם <Code>RESEND_API_KEY</Code> (ואז Redeploy).</>]
               : []),
