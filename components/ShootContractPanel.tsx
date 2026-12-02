@@ -68,7 +68,7 @@ export function ContractRowActions({ contract, onChanged }: { contract: Contract
   const small: React.CSSProperties = { ...outlineButtonStyle, padding: '0.25rem 0.6rem', fontSize: 12 };
   return (
     <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap', alignItems: 'center' }}>
-      <a href={contract.url} target="_blank" rel="noopener noreferrer" style={{ ...small, textDecoration: 'none' }}>
+      <a href={`${contract.url}?preview=1`} target="_blank" rel="noopener noreferrer" style={{ ...small, textDecoration: 'none' }}>
         {contract.status === 'signed' ? '📄 לעותק החתום' : '👁 צפייה'}
       </a>
       {contract.status === 'sent' && (

@@ -1055,19 +1055,22 @@ export async function sendContractEmail(params: {
   logoUrl?: string | null;
   replyTo?: string;
 }): Promise<SendResult> {
+  // בלי שם עסק (business_name ריק) - בלי "מ-" בנושא ובגוף, וכותרת לפי שם החוזה
+  const business = params.businessName.trim();
+  const fromPart = business ? ` מ-${business}` : '';
   const html = wrapEmailHtml({
-    headerText: params.businessName,
+    headerText: business || params.title,
     logoUrl: params.logoUrl,
     bodyHtml: `
       <p style="margin: 0 0 8px;">היי ${escapeHtml(params.clientName)},</p>
-      <p style="margin: 0 0 8px;">מצורף <b>${escapeHtml(params.title)}</b> מ-${escapeHtml(params.businessName)} לקריאה וחתימה דיגיטלית ✍️</p>
+      <p style="margin: 0 0 8px;">מצורף <b>${escapeHtml(params.title)}</b>${escapeHtml(fromPart)} לקריאה וחתימה דיגיטלית ✍️</p>
       <p style="margin: 0; font-size: 13px; color: #6b6156;">החתימה לוקחת דקה - אפשר לחתום באצבע ישירות מהטלפון.</p>
     `,
     ctaText: 'לקריאה וחתימה',
     ctaUrl: params.signUrl,
   });
-  return sendEmail(params.to, `${params.title} מ-${params.businessName} - לחתימה`, html, {
-    fromName: params.businessName,
+  return sendEmail(params.to, `${params.title}${fromPart} - לחתימה`, html, {
+    fromName: business || undefined,
     replyTo: params.replyTo,
   });
 }
@@ -1086,8 +1089,10 @@ export async function sendContractSignedEmail(params: {
   replyTo?: string;
 }): Promise<SendResult> {
   const forPhotographer = params.recipient === 'photographer';
+  const business = params.businessName.trim();
+  const fromPart = business ? ` מ-${business}` : '';
   const html = wrapEmailHtml({
-    headerText: forPhotographer ? 'חוזה נחתם ✅' : params.businessName,
+    headerText: forPhotographer ? 'חוזה נחתם ✅' : business || params.title,
     logoUrl: forPhotographer ? null : params.logoUrl,
     bodyHtml: forPhotographer
       ? `
@@ -1104,9 +1109,9 @@ export async function sendContractSignedEmail(params: {
   });
   const subject = forPhotographer
     ? `${params.clientName} חתמה על ${params.title}`
-    : `${params.title} מ-${params.businessName} - העותק החתום שלך`;
+    : `${params.title}${fromPart} - העותק החתום שלך`;
   return sendEmail(params.to, subject, html, {
-    fromName: forPhotographer ? undefined : params.businessName,
+    fromName: forPhotographer || !business ? undefined : business,
     replyTo: params.replyTo,
   });
 }

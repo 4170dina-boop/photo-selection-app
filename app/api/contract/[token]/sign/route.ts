@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createHash } from 'crypto';
 import { createClient } from '@supabase/supabase-js';
 import { validateSignature } from '@/lib/contracts';
+import { signatureHasInk } from '@/lib/signatureInk';
 import { isValidToken, siteUrl } from '@/lib/contractsServer';
 import { sendContractSignedEmail } from '@/lib/email';
 
@@ -22,6 +23,7 @@ export async function POST(req: NextRequest, { params }: { params: { token: stri
 
   const valid = validateSignature(input);
   if (!valid.ok) return NextResponse.json({ error: valid.error }, { status: 400 });
+  if (!(await signatureHasInk(valid.signature))) return NextResponse.json({ error: 'יש לחתום בתיבת החתימה' }, { status: 400 });
 
   const { data: contract } = await supabaseAdmin
     .from('contracts')

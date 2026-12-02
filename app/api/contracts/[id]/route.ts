@@ -29,8 +29,15 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
   }
 
   if (input.action === 'cancel') {
-    const { error } = await supabase.from('contracts').update({ status: 'cancelled' }).eq('id', contract.id).eq('status', 'sent');
+    const { data: updated, error } = await supabase
+      .from('contracts')
+      .update({ status: 'cancelled' })
+      .eq('id', contract.id)
+      .eq('status', 'sent')
+      .select('id');
     if (error) return NextResponse.json({ error: 'ביטול החוזה נכשל' }, { status: 500 });
+    // הלקוחה חתמה בין הבדיקה לעדכון - שום שורה לא עודכנה
+    if (!updated || updated.length === 0) return NextResponse.json({ error: 'החוזה כבר נחתם' }, { status: 409 });
     return NextResponse.json({ status: 'cancelled' });
   }
 

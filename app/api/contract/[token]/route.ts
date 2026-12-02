@@ -7,7 +7,7 @@ import { isValidToken } from '@/lib/contractsServer';
 // השדות שהלקוחה צריכה (לא IP/דפדפן/מזהים פנימיים).
 const supabaseAdmin = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL as string, process.env.SUPABASE_SERVICE_ROLE_KEY as string);
 
-export async function GET(_req: NextRequest, { params }: { params: { token: string } }) {
+export async function GET(req: NextRequest, { params }: { params: { token: string } }) {
   if (!isValidToken(params.token)) return NextResponse.json({ error: 'קישור לא תקין' }, { status: 404 });
 
   const { data: contract } = await supabaseAdmin
@@ -24,7 +24,9 @@ export async function GET(_req: NextRequest, { params }: { params: { token: stri
     .maybeSingle();
 
   // צפייה ראשונה - כדי שהצלמת תראה "נפתח" ברשימה. best-effort.
-  if (!contract.viewed_at && contract.status === 'sent') {
+  // ?preview=1 מגיע מכפתור "👁 צפייה" בדשבורד - צפייה של הצלמת לא נחשבת "נפתח".
+  const preview = req.nextUrl.searchParams.get('preview') === '1';
+  if (!preview && !contract.viewed_at && contract.status === 'sent') {
     await supabaseAdmin.from('contracts').update({ viewed_at: new Date().toISOString() }).eq('id', contract.id).is('viewed_at', null);
   }
 

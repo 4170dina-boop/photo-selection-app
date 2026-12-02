@@ -3330,6 +3330,130 @@ create policy "photographers read own logo" on storage.objects
 -- ===== סוף מיגרציה: מיני-סשנים =====
 
 -- ===== מיגרציה: חוזה דיגיטלי =====
--- הטבלאות contract_templates ו-contracts מוגדרות ב-supabase/contracts.sql -
--- להריץ את הקובץ הזה כולו ב-SQL Editor (בטוח להריץ שוב).
+-- להריץ את כל הבלוק הזה ב-Supabase SQL Editor. בטוח להריץ שוב (if not exists / drop if exists).
+-- גם אם הגרסה הקודמת (supabase/contracts.sql) כבר הורצה - להריץ שוב, בשביל ההגנה על חוזה חתום.
+--
+-- contract_templates - תבנית חוזה אחת לכל צלמת (/dashboard/contracts).
+-- contracts - חוזה שנשלח ללקוחה (בדרך כלל מצילום ביומן). body הוא עותק קפוא של
+-- הנוסח כפי שנשלח; אחרי החתימה נשמרים גם השם, החתימה (תמונת PNG כ-data URL),
+-- הזמן, IP, הדפדפן ו-SHA-256 של הנוסח - תיעוד של מה בדיוק נחתם.
+-- הלקוחה ניגשת רק דרך token אקראי, דרך השרת (service_role) - אין לה גישה ישירה.
+
+create table if not exists contract_templates (
+  photographer_id uuid primary key references photographers(id) on delete cascade,
+  title text not null default 'הסכם צילום',
+  body text not null,
+  updated_at timestamptz default now()
+);
+alter table contract_templates enable row level security;
+drop policy if exists "photographers manage own contract template" on contract_templates;
+create policy "photographers manage own contract template" on contract_templates
+  for all using (photographer_id in (select id from photographers where auth_user_id = auth.uid()))
+  with check (photographer_id in (select id from photographers where auth_user_id = auth.uid()));
+
+create table if not exists contracts (
+  id uuid primary key default uuid_generate_v4(),
+  photographer_id uuid references photographers(id) on delete cascade not null,
+  shoot_id uuid references shoots(id) on delete set null,
+  client_id uuid references clients(id) on delete set null,
+  client_name text not null,
+  client_email text,
+  title text not null,
+  body text not null,
+  token text not null unique,
+  status text not null default 'sent' check (status in ('sent', 'signed', 'cancelled')),
+  sent_at timestamptz default now(),
+  viewed_at timestamptz,
+  signed_at timestamptz,
+  signer_name text,
+  signature_data text,
+  signer_ip text,
+  signer_user_agent text,
+  body_sha256 text,
+  created_at timestamptz default now()
+);
+create index if not exists idx_contracts_photographer on contracts(photographer_id, created_at desc);
+create index if not exists idx_contracts_shoot on contracts(shoot_id);
+create index if not exists idx_contracts_client on contracts(client_id);
+alter table contracts enable row level security;
+-- הצלמת: קריאה, יצירה ועדכון (ביטול / שליחה חוזרת) של החוזים שלה בלבד.
+-- אין מדיניות delete - חוזה לא נמחק. חוזה חתום או מבוטל לא ניתן לשינוי בכלל
+-- (using status = 'sent'), והטריגר למטה מגביל אילו עמודות מותר לשנות.
+-- החתימה עצמה נשמרת רק דרך השרת (service_role, app/api/contract/[token]/sign).
+drop policy if exists "photographers see own contracts" on contracts;
+drop policy if exists "photographers read own contracts" on contracts;
+create policy "photographers read own contracts" on contracts
+  for select using (photographer_id in (select id from photographers where auth_user_id = auth.uid()));
+drop policy if exists "photographers create own contracts" on contracts;
+create policy "photographers create own contracts" on contracts
+  for insert with check (photographer_id in (select id from photographers where auth_user_id = auth.uid()));
+drop policy if exists "photographers update own unsigned contracts" on contracts;
+create policy "photographers update own unsigned contracts" on contracts
+  for update using (status = 'sent' and photographer_id in (select id from photographers where auth_user_id = auth.uid()))
+  with check (status in ('sent', 'cancelled') and photographer_id in (select id from photographers where auth_user_id = auth.uid()));
+
+-- הגנה על עמודות החוזה מפני עדכון ישיר מהדפדפן (מפתח anon + התחברות).
+-- רק service_role (השרת) עוקף. מהדפדפן: ביצירה - תמיד 'sent' בלי שדות חתימה;
+-- בעדכון - מותר רק לבטל (sent -> cancelled) ולעדכן sent_at. הנוסח, הכותרת,
+-- ה-token ושדות החתימה נשארים כמו שהם, כך שמה שהלקוחה חתמה עליו לא משתנה.
+create or replace function protect_contract_columns()
+returns trigger as $$
+begin
+  if current_setting('role', true) = 'service_role'
+     or coalesce(auth.role(), '') not in ('authenticated', 'anon') then
+    return new;
+  end if;
+
+  if tg_op = 'INSERT' then
+    new.status := 'sent';
+    new.viewed_at := null;
+    new.signed_at := null;
+    new.signer_name := null;
+    new.signature_data := null;
+    new.signer_ip := null;
+    new.signer_user_agent := null;
+    new.body_sha256 := null;
+    return new;
+  end if;
+
+  -- מחיקת לקוחה או צילום מאפסת את client_id / shoot_id (on delete set null).
+  -- זה מותר גם בחוזה חתום, כל עוד שום עמודה אחרת לא משתנה.
+  if (to_jsonb(new) - 'shoot_id' - 'client_id') = (to_jsonb(old) - 'shoot_id' - 'client_id')
+     and (new.shoot_id is null or new.shoot_id = old.shoot_id)
+     and (new.client_id is null or new.client_id = old.client_id) then
+    return new;
+  end if;
+
+  if old.status <> 'sent' then
+    raise exception 'contract % is % and cannot be changed', old.id, old.status;
+  end if;
+  if new.status not in ('sent', 'cancelled') then
+    raise exception 'contract status can only be changed to cancelled';
+  end if;
+  new.photographer_id := old.photographer_id;
+  new.shoot_id := old.shoot_id;
+  new.client_id := old.client_id;
+  new.title := old.title;
+  new.body := old.body;
+  new.token := old.token;
+  new.client_name := old.client_name;
+  new.client_email := old.client_email;
+  new.viewed_at := old.viewed_at;
+  new.signed_at := old.signed_at;
+  new.signer_name := old.signer_name;
+  new.signature_data := old.signature_data;
+  new.signer_ip := old.signer_ip;
+  new.signer_user_agent := old.signer_user_agent;
+  new.body_sha256 := old.body_sha256;
+  new.created_at := old.created_at;
+  return new;
+end;
+$$ language plpgsql;
+
+drop trigger if exists trg_protect_contract_columns on contracts;
+create trigger trg_protect_contract_columns
+before insert or update on contracts
+for each row execute function protect_contract_columns();
+
+notify pgrst, 'reload schema';
 -- ===== סוף מיגרציה: חוזה דיגיטלי =====

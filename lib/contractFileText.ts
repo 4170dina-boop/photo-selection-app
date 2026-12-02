@@ -33,19 +33,30 @@ function decodeXmlEntities(s: string): string {
 
 // word/document.xml -> טקסט: פסקה (<w:p>) = שורה, <w:tab/> = טאב,
 // <w:br/> = ירידת שורה, טקסט מתוך <w:t>. פסקאות ריקות נשמרות (רווח בין סעיפים).
+// עוברים על התגיות לפי הסדר עם מחסנית, ולא עם regex של פסקה שלמה: פסקה ריקה
+// עם מאפיינים (<w:p w:rsidR=".."/>) ופסקה בתוך פסקה (תיבת טקסט) לא מאבדות טקסט.
 export function docxXmlToText(xml: string): string {
   const body = xml.match(/<w:body[\s>][\s\S]*<\/w:body>/)?.[0] ?? xml;
-  const paragraphs = body.match(/<w:p[\s>][\s\S]*?<\/w:p>|<w:p\/>/g) ?? [];
-  const lines = paragraphs.map((p) => {
-    let line = '';
-    const tokens = p.match(/<w:t(?:\s[^>]*)?>[\s\S]*?<\/w:t>|<w:tab\/>|<w:br(?:\s[^>]*)?\/>|<w:cr\/>/g) ?? [];
-    for (const token of tokens) {
-      if (token.startsWith('<w:tab')) line += '\t';
-      else if (token.startsWith('<w:br') || token.startsWith('<w:cr')) line += '\n';
-      else line += decodeXmlEntities(token.replace(/^<w:t(?:\s[^>]*)?>/, '').replace(/<\/w:t>$/, ''));
+  const tokenRe = /<w:p(?:\s[^>]*)?\/>|<w:p(?:\s[^>]*)?>|<\/w:p>|<w:t(?:\s[^>]*)?>[\s\S]*?<\/w:t>|<w:t(?:\s[^>]*)?\/>|<w:tab\/>|<w:br(?:\s[^>]*)?\/>|<w:cr\/>/g;
+  const lines: string[] = [];
+  const stack: string[] = [];
+  let m: RegExpExecArray | null;
+  while ((m = tokenRe.exec(body))) {
+    const token = m[0];
+    if (token === '</w:p>') {
+      if (stack.length) lines.push(stack.pop()!.replace(/[ \t]+$/g, ''));
+    } else if (/^<w:p[\s>/]/.test(token)) {
+      if (token.endsWith('/>')) lines.push('');
+      else stack.push('');
+    } else if (stack.length) {
+      const i = stack.length - 1;
+      if (token === '<w:tab/>') stack[i] += '\t';
+      else if (token.startsWith('<w:br') || token === '<w:cr/>') stack[i] += '\n';
+      else if (!token.endsWith('/>')) stack[i] += decodeXmlEntities(token.replace(/^<w:t(?:\s[^>]*)?>/, '').replace(/<\/w:t>$/, ''));
     }
-    return line.replace(/[ \t]+$/g, '');
-  });
+  }
+  // פסקה שלא נסגרה (קובץ פגום) - לא מאבדים את הטקסט שלה
+  while (stack.length) lines.push(stack.shift()!.replace(/[ \t]+$/g, ''));
   return normalizeExtractedText(lines.join('\n'));
 }
 

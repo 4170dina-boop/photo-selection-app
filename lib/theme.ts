@@ -34,6 +34,28 @@ export const theme = {
   fontSans: 'var(--font-sans), sans-serif',
 } as const;
 
+// פלטת "דף נייר" בהירה - לדפים שהלקוחה קוראת ומדפיסה (דף החתימה על חוזה,
+// app/contract/[token]). בכוונה לא הרקע הכהה של הגלריה: קריא יותר ומודפס נקי.
+export const paperTheme = {
+  bg: '#f4f1ec',
+  paper: '#ffffff',
+  inputBg: '#ffffff',
+  signatureBg: '#fbfaf7',
+  ink: '#1d2a4a',
+  text: '#2a2420',
+  muted: '#6b6156',
+  border: '#e2d9cc',
+  accent: '#c98f89',
+  accentBright: '#e3b3ac',
+  accentDark: '#a5706a',
+  accentText: '#20120f',
+  error: '#b5606c',
+  success: '#4f7d57',
+  successBg: '#eaf3ec',
+  successBorder: '#b9d6bf',
+  onSuccess: '#ffffff',
+} as const;
+
 export const inputStyle: CSSProperties = {
   padding: '0.65rem 0.85rem',
   background: theme.panelInput,

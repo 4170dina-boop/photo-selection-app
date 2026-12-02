@@ -1,5 +1,5 @@
 // חוזה דיגיטלי - לוגיקה טהורה (בלי DB/רשת), משותפת לשרת ולדפדפן.
-// טבלאות: contract_templates, contracts (supabase/contracts.sql).
+// טבלאות: contract_templates, contracts (בלוק "חוזה דיגיטלי" בסוף supabase/schema.sql).
 // זרימה: הצלמת כותבת תבנית ב-/dashboard/contracts -> מצילום ביומן לוחצת
 // "שליחת חוזה" -> המשתנים ({שם_הלקוחה} וכו') מתמלאים -> הלקוחה מקבלת קישור
 // /contract/<token>, קוראת, כותבת שם, חותמת באצבע -> נשמר עותק קפוא + חתימה.
@@ -88,13 +88,14 @@ export function validateSignature(input: { signerName?: unknown; signature?: unk
   if (input.agreed !== true) return { ok: false, error: 'יש לאשר שקראת את החוזה ואת מסכימה לתנאיו' };
   const sig = typeof input.signature === 'string' ? input.signature : '';
   if (!/^data:image\/png;base64,[A-Za-z0-9+/]+=*$/.test(sig)) return { ok: false, error: 'יש לחתום בתיבת החתימה' };
-  // חתימה ריקה מקנבס היא PNG קטן מאוד
-  if (sig.length < 1000) return { ok: false, error: 'יש לחתום בתיבת החתימה' };
+  // סינון ראשוני בלבד. קנבס ריק בגודל אמיתי הוא עדיין PNG ארוך מ-1000 תווים,
+  // לכן הבדיקה שיש בו קו בפועל נעשית בשרת לפי הפיקסלים (signatureHasInk).
+  if (sig.length < 200) return { ok: false, error: 'יש לחתום בתיבת החתימה' };
   if (sig.length > SIGNATURE_MAX_CHARS) return { ok: false, error: 'החתימה גדולה מדי - נסי לחתום שוב' };
   return { ok: true, signerName: name, signature: sig };
 }
 
-// שגיאת "הטבלה לא קיימת" - המיגרציה (supabase/contracts.sql) עוד לא הורצה
+// שגיאת "הטבלה לא קיימת" - המיגרציה (בלוק "חוזה דיגיטלי" בסוף supabase/schema.sql) עוד לא הורצה
 export function isMissingTableError(error: { code?: string | null; message?: string | null } | null | undefined): boolean {
   if (!error) return false;
   if (error.code === '42P01' || error.code === 'PGRST205') return true;
@@ -103,7 +104,7 @@ export function isMissingTableError(error: { code?: string | null; message?: str
 }
 
 export const MISSING_CONTRACTS_TABLE_MESSAGE =
-  'צריך להריץ פעם אחת את קובץ ה-SQL של החוזים (supabase/contracts.sql) ב-Supabase כדי להפעיל את הפיצ׳ר.';
+  'צריך להריץ פעם אחת את קובץ ה-SQL של החוזים (בלוק "חוזה דיגיטלי" בסוף supabase/schema.sql) ב-Supabase כדי להפעיל את הפיצ׳ר.';
 
 export const CONTRACT_STATUS_LABEL: Record<ContractStatus, string> = {
   sent: '⏳ ממתין לחתימה',

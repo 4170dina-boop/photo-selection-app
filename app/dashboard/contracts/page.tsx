@@ -18,6 +18,8 @@ export default function ContractsPage() {
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState('');
+  // טעינת התבנית נכשלה - לא מאפשרים לשמור, כדי שתבנית הדוגמה לא תדרוס את התבנית האמיתית
+  const [templateLoadError, setTemplateLoadError] = useState('');
   const [contracts, setContracts] = useState<ContractRow[]>([]);
   // אחרי העלאת קובץ: הנוסח הקודם, כדי שאפשר יהיה לבטל
   const [imported, setImported] = useState<{ fileName: string; previousBody: string } | null>(null);
@@ -43,7 +45,11 @@ export default function ContractsPage() {
           setBody(data.body);
           setIsDefault(!!data.isDefault);
           if (data.missingTable) setMissingTable(data.message ?? '');
+        } else {
+          setTemplateLoadError(data.error ?? 'טעינת התבנית נכשלה');
         }
+      } catch {
+        setTemplateLoadError('אין חיבור לאינטרנט');
       } finally {
         setLoading(false);
       }
@@ -52,6 +58,7 @@ export default function ContractsPage() {
   }, [loadContracts]);
 
   async function save() {
+    if (templateLoadError) return;
     setError('');
     setSaved(false);
     setSaving(true);
@@ -97,6 +104,12 @@ export default function ContractsPage() {
         </p>
       </div>
 
+      {templateLoadError && (
+        <p role="alert" style={{ background: theme.errorBg, color: theme.errorText, padding: '0.75rem 1rem', borderRadius: 8, fontSize: 13, margin: 0 }}>
+          {templateLoadError}. לא ניתן לשמור את התבנית כרגע, כדי לא לדרוס את התבנית השמורה. כדאי לרענן את הדף.
+        </p>
+      )}
+
       {missingTable && (
         <p style={{ background: theme.warningBg, color: theme.warningText, padding: '0.75rem 1rem', borderRadius: 8, fontSize: 13, margin: 0 }}>
           {missingTable}
@@ -106,7 +119,7 @@ export default function ContractsPage() {
       <section style={{ ...panel, display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
           <span style={{ fontWeight: 700 }}>התבנית שלי</span>
-          {isDefault && <span style={{ fontSize: 12, color: theme.warningText }}>זו תבנית לדוגמה - כדאי להתאים ולשמור</span>}
+          {isDefault && !templateLoadError && <span style={{ fontSize: 12, color: theme.warningText }}>זו תבנית לדוגמה - כדאי להתאים ולשמור</span>}
         </div>
 
         <label style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem', fontSize: 14 }}>
@@ -168,7 +181,7 @@ export default function ContractsPage() {
         </div>
 
         <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center', flexWrap: 'wrap' }}>
-          <button type="button" onClick={save} disabled={saving || !!missingTable} style={{ ...goldButtonStyle, opacity: saving || missingTable ? 0.6 : 1 }}>
+          <button type="button" onClick={save} disabled={saving || !!missingTable || !!templateLoadError} style={{ ...goldButtonStyle, opacity: saving || missingTable || templateLoadError ? 0.6 : 1 }}>
             {saving ? 'שומרת...' : 'שמירת התבנית'}
           </button>
           {saved && <span style={{ color: theme.successText, fontSize: 13 }}>נשמר ✓</span>}

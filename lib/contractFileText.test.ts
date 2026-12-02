@@ -33,3 +33,22 @@ describe('normalizeExtractedText', () => {
     expect(normalizeExtractedText('  א \r\n\r\n\r\n\r\nב ג  ')).toBe('א\n\nב ג');
   });
 });
+
+describe('docxXmlToText - מקרי קצה', () => {
+  it('פסקה ריקה עם מאפיינים לא מאחדת פסקאות', () => {
+    const xml = '<w:body><w:p><w:r><w:t>סעיף 1</w:t></w:r></w:p><w:p w:rsidR="00A1"/><w:p><w:r><w:t>סעיף 2</w:t></w:r></w:p></w:body>';
+    expect(docxXmlToText(xml)).toBe('סעיף 1\n\nסעיף 2');
+  });
+
+  it('תיבת טקסט בתוך פסקה לא מוחקת את המשך הפסקה', () => {
+    const xml = '<w:body><w:p><w:r><w:t>לפני </w:t></w:r><w:r><w:txbxContent><w:p><w:r><w:t>בתיבה</w:t></w:r></w:p></w:txbxContent></w:r><w:r><w:t>אחרי</w:t></w:r></w:p></w:body>';
+    const text = docxXmlToText(xml);
+    expect(text).toContain('בתיבה');
+    expect(text).toContain('לפני אחרי');
+  });
+
+  it('w:pPr ו-w:tab בתוך הגדרות טאבים לא נחשבים', () => {
+    const xml = '<w:body><w:p><w:pPr><w:tabs><w:tab w:val="left" w:pos="720"/></w:tabs></w:pPr><w:r><w:t>א</w:t><w:tab/><w:t>ב</w:t></w:r></w:p></w:body>';
+    expect(docxXmlToText(xml)).toBe('א\tב');
+  });
+});

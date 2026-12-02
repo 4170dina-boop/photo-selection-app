@@ -1,10 +1,11 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { paperTheme } from '@/lib/theme';
 
 // דף החתימה של הלקוחה (קישור מהמייל / וואטסאפ): קריאת החוזה, שם מלא, אישור
 // וחתימה באצבע או בעכבר. אחרי החתימה - עותק חתום עם כפתור הדפסה / שמירה כ-PDF.
-// עיצוב "דף נייר" בהיר בכוונה (לא הרקע הכהה של הגלריה) - קריא יותר ומודפס נקי.
+// עיצוב "דף נייר" בהיר (paperTheme ב-lib/theme.ts).
 
 interface ContractView {
   title: string;
@@ -18,39 +19,52 @@ interface ContractView {
   signature: string | null;
 }
 
-const C = {
-  bg: '#f4f1ec',
-  paper: '#ffffff',
-  text: '#2a2420',
-  muted: '#6b6156',
-  border: '#e2d9cc',
-  accent: '#c98f89',
-  accentDark: '#a5706a',
-  error: '#b5606c',
-  success: '#4f7d57',
-};
+const C = paperTheme;
 
 function SignaturePad({ onChange }: { onChange: (dataUrl: string | null) => void }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const drawing = useRef(false);
   const hasInk = useRef(false);
   const last = useRef<{ x: number; y: number } | null>(null);
+  const onChangeRef = useRef(onChange);
+  onChangeRef.current = onChange;
 
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    // רזולוציה אמיתית לפי גודל התצוגה וצפיפות המסך - חתימה חדה גם בטלפון
-    const rect = canvas.getBoundingClientRect();
-    const ratio = Math.min(window.devicePixelRatio || 1, 2);
-    canvas.width = Math.round(rect.width * ratio);
-    canvas.height = Math.round(rect.height * ratio);
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-    ctx.scale(ratio, ratio);
-    ctx.lineWidth = 2.2;
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-    ctx.strokeStyle = '#1d2a4a';
+    let width = 0;
+    // רזולוציה אמיתית לפי גודל התצוגה וצפיפות המסך - חתימה חדה גם בטלפון.
+    // נקבע מחדש כשהרוחב משתנה (סיבוב הטלפון), אחרת הקו לא מתחת לאצבע והחתימה
+    // נמתחת. שינוי גודל מוחק את הקנבס, אז גם החתימה מתאפסת וצריך לחתום שוב.
+    function setup() {
+      if (!canvas) return;
+      const rect = canvas.getBoundingClientRect();
+      if (rect.width === 0 || Math.round(rect.width) === width) return;
+      const hadInk = hasInk.current;
+      width = Math.round(rect.width);
+      const ratio = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.round(rect.width * ratio);
+      canvas.height = Math.round(rect.height * ratio);
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+      ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+      ctx.lineWidth = 2.2;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.strokeStyle = C.ink;
+      drawing.current = false;
+      last.current = null;
+      hasInk.current = false;
+      if (hadInk) onChangeRef.current(null);
+    }
+    setup();
+    if (typeof ResizeObserver === 'undefined') {
+      window.addEventListener('resize', setup);
+      return () => window.removeEventListener('resize', setup);
+    }
+    const observer = new ResizeObserver(setup);
+    observer.observe(canvas);
+    return () => observer.disconnect();
   }, []);
 
   function point(e: React.PointerEvent<HTMLCanvasElement>) {
@@ -109,7 +123,7 @@ function SignaturePad({ onChange }: { onChange: (dataUrl: string | null) => void
         aria-label="תיבת חתימה - חתמי באצבע או בעכבר"
         style={{
           width: '100%', height: 170, display: 'block', touchAction: 'none', cursor: 'crosshair',
-          background: '#fbfaf7', border: `1.5px dashed ${C.accent}`, borderRadius: 10,
+          background: C.signatureBg, border: `1.5px dashed ${C.accent}`, borderRadius: 10,
         }}
       />
       <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 6, fontSize: 12, color: C.muted }}>
@@ -122,7 +136,9 @@ function SignaturePad({ onChange }: { onChange: (dataUrl: string | null) => void
   );
 }
 
-export default function ContractPage({ params }: { params: { token: string } }) {
+export default function ContractPage({ params, searchParams }: { params: { token: string }; searchParams?: { preview?: string } }) {
+  // ?preview=1 - הצלמת צופה מהדשבורד: לא נספר כ"נפתח" ולא מוצג טופס חתימה
+  const preview = searchParams?.preview === '1';
   const [contract, setContract] = useState<ContractView | null>(null);
   const [loadError, setLoadError] = useState('');
   const [signerName, setSignerName] = useState('');
@@ -133,7 +149,7 @@ export default function ContractPage({ params }: { params: { token: string } }) 
 
   async function load() {
     try {
-      const res = await fetch(`/api/contract/${params.token}`, { cache: 'no-store' });
+      const res = await fetch(`/api/contract/${params.token}${preview ? '?preview=1' : ''}`, { cache: 'no-store' });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         setLoadError(data.error ?? 'לא הצלחנו לטעון את החוזה');
@@ -219,13 +235,13 @@ export default function ContractPage({ params }: { params: { token: string } }) 
       `}</style>
 
       {signed && (
-        <div className="no-print" style={{ maxWidth: 720, margin: '0 auto 16px', background: '#eaf3ec', border: '1px solid #b9d6bf', color: C.success, borderRadius: 12, padding: '14px 18px', textAlign: 'center' }}>
+        <div className="no-print" style={{ maxWidth: 720, margin: '0 auto 16px', background: C.successBg, border: `1px solid ${C.successBorder}`, color: C.success, borderRadius: 12, padding: '14px 18px', textAlign: 'center' }}>
           <p style={{ margin: 0, fontWeight: 700, fontSize: 16 }}>✅ החוזה נחתם בהצלחה - תודה!</p>
           <p style={{ margin: '4px 0 10px', fontSize: 13 }}>עותק נשלח גם למייל. אפשר לשמור אותו כקובץ PDF:</p>
           <button
             type="button"
             onClick={() => window.print()}
-            style={{ background: C.success, color: '#fff', border: 'none', borderRadius: 8, padding: '10px 20px', fontSize: 14, fontWeight: 700, cursor: 'pointer' }}
+            style={{ background: C.success, color: C.onSuccess, border: 'none', borderRadius: 8, padding: '10px 20px', fontSize: 14, fontWeight: 700, cursor: 'pointer' }}
           >
             🖨️ הדפסה / שמירה כ-PDF
           </button>
@@ -262,7 +278,13 @@ export default function ContractPage({ params }: { params: { token: string } }) 
           </section>
         )}
 
-        {contract.status === 'sent' && (
+        {contract.status === 'sent' && preview && (
+          <p className="no-print" style={{ marginTop: 32, paddingTop: 20, borderTop: `1px solid ${C.border}`, textAlign: 'center', color: C.muted, fontSize: 14 }}>
+            👁 תצוגה מקדימה - כך הלקוחה רואה את החוזה. טופס החתימה מוצג רק לה, בקישור שנשלח אליה.
+          </p>
+        )}
+
+        {contract.status === 'sent' && !preview && (
           <form onSubmit={submit} className="no-print" style={{ marginTop: 32, paddingTop: 24, borderTop: `1px solid ${C.border}`, display: 'flex', flexDirection: 'column', gap: 16 }}>
             <label style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 15 }}>
               שם מלא
@@ -272,7 +294,7 @@ export default function ContractPage({ params }: { params: { token: string } }) 
                 autoComplete="name"
                 maxLength={120}
                 required
-                style={{ fontSize: 16, padding: '10px 12px', border: `1px solid ${C.border}`, borderRadius: 8, background: '#fff', color: C.text }}
+                style={{ fontSize: 16, padding: '10px 12px', border: `1px solid ${C.border}`, borderRadius: 8, background: C.inputBg, color: C.text }}
               />
             </label>
 
@@ -292,7 +314,7 @@ export default function ContractPage({ params }: { params: { token: string } }) 
               type="submit"
               disabled={submitting || !agreed}
               style={{
-                background: `linear-gradient(135deg, #e3b3ac, ${C.accent})`, color: '#20120f', border: 'none', borderRadius: 10,
+                background: `linear-gradient(135deg, ${C.accentBright}, ${C.accent})`, color: C.accentText, border: 'none', borderRadius: 10,
                 padding: '14px 20px', fontSize: 16, fontWeight: 700, cursor: submitting || !agreed ? 'default' : 'pointer',
                 opacity: submitting || !agreed ? 0.55 : 1, minHeight: 48,
               }}
