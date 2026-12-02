@@ -23,10 +23,16 @@ async function extractDocx(file: File): Promise<string> {
 }
 
 async function extractPdf(file: File): Promise<string> {
-  const pdfjs = await import('pdfjs-dist');
-  // ה-worker מועתק ל-public/ מאותה גרסה בדיוק (pdfjs-dist נעול ב-package.json)
-  pdfjs.GlobalWorkerOptions.workerSrc = '/pdf.worker.min.js';
-  const pdf = await pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
+  // legacy build - תומך גם בדפדפנים ישנים יותר (בלי Promise.withResolvers וכו')
+  const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
+  // ה-worker מועתק ל-public/ מאותה גרסה בדיוק (pdfjs-dist נעול ב-package.json,
+  // מקור: node_modules/pdfjs-dist/legacy/build/pdf.worker.min.mjs)
+  pdfjs.GlobalWorkerOptions.workerSrc = '/pdf.worker.min.mjs';
+  const pdf = await pdfjs.getDocument({
+    data: new Uint8Array(await file.arrayBuffer()),
+    // הגנה נוספת מפני PDF זדוני (CVE-2024-4367): בלי יצירת קוד דינמי מתוך הקובץ
+    isEvalSupported: false,
+  }).promise;
   const pages: string[] = [];
   for (let i = 1; i <= pdf.numPages; i++) {
     const page = await pdf.getPage(i);
