@@ -92,6 +92,9 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
             <Link href="/dashboard/calendar" style={navStyle('/dashboard/calendar')} aria-current={pathname.startsWith('/dashboard/calendar') ? 'page' : undefined}>
               יומן צילומים
             </Link>
+            <Link href="/dashboard/contracts" style={navStyle('/dashboard/contracts')} aria-current={pathname.startsWith('/dashboard/contracts') ? 'page' : undefined}>
+              חוזים
+            </Link>
             <Link href="/dashboard/reports" style={navStyle('/dashboard/reports')} aria-current={pathname.startsWith('/dashboard/reports') ? 'page' : undefined}>
               דוח הכנסות
             </Link>

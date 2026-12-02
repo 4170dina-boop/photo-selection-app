@@ -1042,3 +1042,71 @@ export async function sendExtensionDecisionEmail(params: ExtensionDecisionParams
       : t(lang, 'mail.ext.subjectDeclined');
   return sendEmail(params.to, subject, html, { fromName: params.businessName || undefined, replyTo: params.replyTo });
 }
+
+// ---------- חוזה דיגיטלי (lib/contracts.ts) ----------
+
+// קישור לחתימה על חוזה - נשלח מ-app/api/contracts (POST) כשהצלמת שולחת חוזה.
+export async function sendContractEmail(params: {
+  to: string;
+  clientName: string;
+  businessName: string;
+  title: string;
+  signUrl: string;
+  logoUrl?: string | null;
+  replyTo?: string;
+}): Promise<SendResult> {
+  const html = wrapEmailHtml({
+    headerText: params.businessName,
+    logoUrl: params.logoUrl,
+    bodyHtml: `
+      <p style="margin: 0 0 8px;">היי ${escapeHtml(params.clientName)},</p>
+      <p style="margin: 0 0 8px;">מצורף <b>${escapeHtml(params.title)}</b> מ-${escapeHtml(params.businessName)} לקריאה וחתימה דיגיטלית ✍️</p>
+      <p style="margin: 0; font-size: 13px; color: #6b6156;">החתימה לוקחת דקה - אפשר לחתום באצבע ישירות מהטלפון.</p>
+    `,
+    ctaText: 'לקריאה וחתימה',
+    ctaUrl: params.signUrl,
+  });
+  return sendEmail(params.to, `${params.title} מ-${params.businessName} - לחתימה`, html, {
+    fromName: params.businessName,
+    replyTo: params.replyTo,
+  });
+}
+
+// אישור חתימה - לצלמת וללקוחה, עם קישור לעותק החתום (שאפשר להדפיס/לשמור כ-PDF).
+export async function sendContractSignedEmail(params: {
+  to: string;
+  recipient: 'photographer' | 'client';
+  clientName: string;
+  signerName: string;
+  businessName: string;
+  title: string;
+  signedAtText: string;
+  viewUrl: string;
+  logoUrl?: string | null;
+  replyTo?: string;
+}): Promise<SendResult> {
+  const forPhotographer = params.recipient === 'photographer';
+  const html = wrapEmailHtml({
+    headerText: forPhotographer ? 'חוזה נחתם ✅' : params.businessName,
+    logoUrl: forPhotographer ? null : params.logoUrl,
+    bodyHtml: forPhotographer
+      ? `
+        <p style="margin: 0 0 8px;"><b>${escapeHtml(params.clientName)}</b> חתמה על ${escapeHtml(params.title)} 🎉</p>
+        <p style="margin: 0; font-size: 13px; color: #6b6156;">נחתם ע״י ${escapeHtml(params.signerName)} · ${escapeHtml(params.signedAtText)}</p>
+      `
+      : `
+        <p style="margin: 0 0 8px;">היי ${escapeHtml(params.clientName)},</p>
+        <p style="margin: 0 0 8px;">תודה! ${escapeHtml(params.title)} נחתם בהצלחה 💛</p>
+        <p style="margin: 0; font-size: 13px; color: #6b6156;">נחתם ע״י ${escapeHtml(params.signerName)} · ${escapeHtml(params.signedAtText)}. בקישור אפשר לראות את העותק החתום ולשמור אותו כ-PDF.</p>
+      `,
+    ctaText: 'לצפייה בחוזה החתום',
+    ctaUrl: params.viewUrl,
+  });
+  const subject = forPhotographer
+    ? `${params.clientName} חתמה על ${params.title}`
+    : `${params.title} מ-${params.businessName} - העותק החתום שלך`;
+  return sendEmail(params.to, subject, html, {
+    fromName: forPhotographer ? undefined : params.businessName,
+    replyTo: params.replyTo,
+  });
+}

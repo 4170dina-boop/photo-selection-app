@@ -16,6 +16,7 @@ import {
   SIGN_IN_ERROR_MESSAGES,
 } from '@/lib/authErrors';
 import EmailInput from '@/components/EmailInput';
+import StrongPasswordSuggest from '@/components/StrongPasswordSuggest';
 
 export default function LoginPage() {
   return (
@@ -221,7 +222,9 @@ function LoginForm() {
             style={inputStyle}
             minLength={6}
             required
+            autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
           />
+          {mode === 'signup' && <StrongPasswordSuggest onGenerate={setPassword} />}
           <button type="submit" disabled={loading} style={{ ...goldButtonStyle, marginTop: '0.5rem', opacity: loading ? 0.6 : 1 }}>
             {loading ? 'רגע...' : mode === 'login' ? 'התחברות' : 'הרשמה'}
           </button>

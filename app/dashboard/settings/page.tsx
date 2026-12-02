@@ -11,6 +11,7 @@ import { numberOrNull, missingNumberFields } from '@/lib/settingsForm';
 import GalleryTemplatesManager from '@/components/GalleryTemplatesManager';
 import GalleryDesignEditor from '@/components/GalleryDesignEditor';
 import type { GalleryColors } from '@/lib/galleryTheme';
+import StrongPasswordSuggest from '@/components/StrongPasswordSuggest';
 
 const DEFAULT_BRAND_COLOR = '#c98f89'; // theme.gold - הגוון הקבוע, מוצג כברירת מחדל בבורר הצבע
 const LOGO_BUCKET = 'photographer-logos';
@@ -557,6 +558,13 @@ export default function SettingsPage() {
               required
             />
           </label>
+
+          <StrongPasswordSuggest
+            onGenerate={(pw) => {
+              setNewPassword(pw);
+              setConfirmPassword(pw);
+            }}
+          />
 
           <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center' }}>
             <button type="submit" disabled={changingPassword} style={{ ...outlineButtonStyle, opacity: changingPassword ? 0.6 : 1 }}>

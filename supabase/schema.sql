@@ -3328,3 +3328,8 @@ create policy "photographers read own logo" on storage.objects
 --   where status <> 'cancelled';
 -- notify pgrst, 'reload schema';
 -- ===== סוף מיגרציה: מיני-סשנים =====
+
+-- ===== מיגרציה: חוזה דיגיטלי =====
+-- הטבלאות contract_templates ו-contracts מוגדרות ב-supabase/contracts.sql -
+-- להריץ את הקובץ הזה כולו ב-SQL Editor (בטוח להריץ שוב).
+-- ===== סוף מיגרציה: חוזה דיגיטלי =====

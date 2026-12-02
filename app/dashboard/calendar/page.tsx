@@ -16,6 +16,7 @@ import { buildMiniSessionSlots } from '@/lib/miniSessions';
 import EmailInput from '@/components/EmailInput';
 import { createClient } from '@/lib/supabase/client';
 import { googleMapsUrl, wazeUrl } from '@/lib/navLinks';
+import ShootContractPanel from '@/components/ShootContractPanel';
 
 // יומן צילומים - תצוגת חודש + רשימת הצילומים הקרובים, ויצירה/עריכה/מחיקה של
 // צילום. הנתונים מ-app/api/shoots (session הצלמת + RLS). התזכורות ללקוחה
@@ -763,6 +764,9 @@ export default function CalendarPage() {
           </div>
         </form>
       )}
+
+      {/* חוזה דיגיטלי לצילום (components/ShootContractPanel.tsx) - רק בעריכת צילום קיים */}
+      {form?.shootId && <ShootContractPanel shootId={form.shootId} />}
 
       {notice && (
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', background: theme.panel, border: `1px solid ${theme.border}`, borderRadius: 10, padding: '0.75rem 1rem', fontSize: 14 }}>

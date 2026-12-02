@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { createClient } from '@/lib/supabase/client';
 import { theme, inputStyle, goldButtonStyle } from '@/lib/theme';
 import { updatePasswordErrorMessage } from '@/lib/authErrors';
+import StrongPasswordSuggest from '@/components/StrongPasswordSuggest';
 
 export default function ResetPasswordPage() {
   const router = useRouter();
@@ -85,6 +86,12 @@ export default function ResetPasswordPage() {
             style={inputStyle}
             minLength={6}
             required
+          />
+          <StrongPasswordSuggest
+            onGenerate={(pw) => {
+              setPassword(pw);
+              setConfirmPassword(pw);
+            }}
           />
           <button type="submit" disabled={loading} style={{ ...goldButtonStyle, opacity: loading ? 0.6 : 1 }}>
             {loading ? 'שומרת...' : 'עדכון סיסמה'}
