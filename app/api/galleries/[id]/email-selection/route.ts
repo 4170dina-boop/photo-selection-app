@@ -6,6 +6,8 @@ import { downloadToBuffer } from '@/lib/r2';
 import { fetchAllPages } from '@/lib/fetchAllPages';
 import { hasWatermarkedThumbnail, isKeyInGallery } from '@/lib/uploadPolicy';
 import { sendSelectionEmailWithAttachments } from '@/lib/email';
+import { fetchHiddenPhotoIds } from '@/lib/hiddenQueries';
+import { clientPhotoNumbers } from '@/lib/beforeSend';
 import {
   TEST_EMAIL_PHOTOS,
   packBySize,
@@ -69,14 +71,26 @@ async function loadContext(galleryId: string) {
       .order('id', { ascending: true })
       .range(from, to)
   );
-  const photos = rows.filter(hasWatermarkedThumbnail);
+  const processed = rows.filter(hasWatermarkedThumbnail);
+  // תמונות שהצלמת הסתירה (משימה 25) לא נשלחות במייל. המספר של כל תמונה נקבע
+  // לפני הוצאתן (lib/beforeSend.ts, clientPhotoNumbers) - זהה למספר בגלריה.
+  // תקלה בטעינת המוסתרות = שגיאה (500 למטה), לא שליחה של הכל.
+  const hidden = await fetchHiddenPhotoIds(supabaseAdmin, galleryId);
+  if (hidden.failed) throw new Error('טעינת התמונות המוסתרות נכשלה');
+  const numbers = clientPhotoNumbers(processed.map((p) => p.id));
+  const photos = processed
+    .filter((p) => !hidden.ids.has(p.id))
+    .map((photo) => ({ photo, number: numbers.get(photo.id)! }));
 
   const client = (gallery as any).clients ?? {};
   return {
     user,
     photographer,
     gallery,
+    // רק התמונות שהלקוחה רואה, כל אחת עם המספר שלה בגלריה
     photos,
+    // המספר הגבוה ביותר שהלקוחה רואה ("תמונות 41–80 מתוך 120") ולריפוד שמות הקבצים
+    lastNumber: photos.length > 0 ? photos[photos.length - 1].number : 0,
     clientName: (client.full_name as string) || '',
     clientEmail: (client.email as string) || '',
     includedPhotos: pkg?.included_photos ?? 0,
@@ -112,11 +126,19 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
   }
   if ('error' in ctx) return ctx.error;
 
+  // החלקים מחולקים לפי מיקום ברשימת התמונות שנשלחות (בלי מוסתרות), כך שאין
+  // חלק ריק. ללוח של הצלמת מחזירים את מספרי התמונות שבפועל בכל חלק.
   const total = ctx.photos.length;
   const parts = planEmailParts(total);
+  const numberAt = (position: number) => ctx.photos[position - 1]?.number ?? position;
 
   if (body.mode === 'plan') {
-    return NextResponse.json({ total, parts, clientEmail: ctx.clientEmail, myEmail: ctx.user.email ?? '' });
+    return NextResponse.json({
+      total,
+      parts: parts.map((p) => ({ index: p.index, from: numberAt(p.from), to: numberAt(p.to) })),
+      clientEmail: ctx.clientEmail,
+      myEmail: ctx.user.email ?? '',
+    });
   }
 
   let to: string;
@@ -142,7 +164,9 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
   try {
     for (let i = 0; i < slice.length; i += DOWNLOAD_CONCURRENCY) {
       const chunk = slice.slice(i, i + DOWNLOAD_CONCURRENCY);
-      const done = await Promise.all(chunk.map((p, j) => prepareAttachment(params.id, p, range.from + i + j, total)));
+      const done = await Promise.all(
+        chunk.map((item) => prepareAttachment(params.id, item.photo, item.number, ctx.lastNumber))
+      );
       done.forEach((d) => d && prepared.push(d));
     }
   } catch (err) {
@@ -156,7 +180,10 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
     : null;
 
   let emails = 0;
-  for (const group of packBySize(prepared)) {
+  const groups = packBySize(prepared);
+  // "שאר התמונות במיילים נפרדים" - רק כשבאמת יש עוד מיילים (או, בניסיון, עוד תמונות)
+  const isSplit = parts.length > 1 || groups.length > 1 || (isTest && total > range.to);
+  for (const group of groups) {
     const result = await sendSelectionEmailWithAttachments({
       to,
       clientName: isTest ? ctx.clientName || 'לקוחה' : ctx.clientName,
@@ -164,9 +191,10 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
       includedPhotos: ctx.includedPhotos,
       extraPhotoPrice: ctx.extraPhotoPrice,
       dueDate,
-      totalPhotos: total,
+      totalPhotos: ctx.lastNumber,
       rangeFrom: group[0].number,
       rangeTo: group[group.length - 1].number,
+      isSplit,
       isTest,
       photos: group,
       replyTo: ctx.user.email ?? undefined,
@@ -177,5 +205,12 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
     emails++;
   }
 
-  return NextResponse.json({ ok: true, to, from: range.from, to_number: range.to, photos: prepared.length, emailsSent: emails });
+  return NextResponse.json({
+    ok: true,
+    to,
+    from: numberAt(range.from),
+    to_number: numberAt(range.to),
+    photos: prepared.length,
+    emailsSent: emails,
+  });
 }

@@ -909,6 +909,12 @@ export default function EditGalleryPage({ params }: EditGalleryPageProps) {
             סמני אותה בסקירת התמונות
           </Link>
         </p>
+        <p style={{ color: theme.textMuted, fontSize: 13, marginBottom: '1rem' }}>
+          🧹 לפני ששולחים ללקוחה - תמונות כמעט כפולות או מטושטשות?{' '}
+          <Link href={`/dashboard/galleries/${galleryId}/before-send`} style={{ color: theme.gold, textDecoration: 'underline' }}>
+            בדיקה והסתרה מהלקוחה
+          </Link>
+        </p>
         <MagicButton galleryId={galleryId} />
         <LightroomNamesCopy galleryId={galleryId} />
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '0.4rem', marginTop: '0.75rem' }}>

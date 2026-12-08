@@ -32,6 +32,8 @@ interface ExistingPhoto {
   giftMessage: string | null;
   // ⭐ המלצת הצלמת (lib/pickQueries.ts) - תג וסינון אצל הלקוחה בלבד
   isPick?: boolean;
+  // 🙈 מוסתרת מהלקוחה (lib/hiddenQueries.ts, משימה 25) - לא נמחקת, הלקוחה לא רואה אותה
+  isHidden?: boolean;
   // אין עדיין thumbnail עם סימן מים - התמונה מוסתרת מהלקוחה עד שהעיבוד יצליח
   needsProcessing: boolean;
   // תמונה ישנה שעובדה לפני תמונות הגריד הקטנות - מושלמת ברקע (ראו למטה)
@@ -87,6 +89,9 @@ export default function UploadPage({ params }: UploadPageProps) {
   const [existingPhotos, setExistingPhotos] = useState<ExistingPhoto[] | null>(null);
   // false = המיגרציה של הפרקים/חתימות הדמיון עוד לא רצה (ראו /review)
   const [navAvailable, setNavAvailable] = useState(false);
+  // false = המיגרציה של "הסתרת תמונות" עוד לא רצה - לא מציגים את כפתור ה-👁
+  const [hiddenAvailable, setHiddenAvailable] = useState(false);
+  const [togglingHiddenId, setTogglingHiddenId] = useState<string | null>(null);
   const [checkingOwnership, setCheckingOwnership] = useState(true);
   const [notFound, setNotFound] = useState(false);
 
@@ -156,6 +161,7 @@ export default function UploadPage({ params }: UploadPageProps) {
     const data = await res.json();
     setExistingPhotos(data.photos ?? []);
     setNavAvailable(!!data.navAvailable);
+    setHiddenAvailable(!!data.hiddenAvailable);
   }
 
   function openReplyEditor(photo: ExistingPhoto) {
@@ -260,6 +266,44 @@ export default function UploadPage({ params }: UploadPageProps) {
       setPick(!next);
       const data = await res?.json().catch(() => ({}));
       window.alert(data?.error ?? 'שמירת ההמלצה נכשלה, נסי שוב');
+    }
+  }
+
+  // 🙈 הסתרה מהלקוחה / החזרה (app/api/galleries/[id]/hidden). השרת לא מסתיר
+  // תמונה שהלקוחה כבר סימנה או תמונת מתנה, ומחזיר אותה ב-skipped.
+  async function toggleHidden(photo: ExistingPhoto) {
+    const next = !photo.isHidden;
+    setTogglingHiddenId(photo.id);
+    try {
+      const res = await fetch(`/api/galleries/${galleryId}/hidden`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ photoIds: [photo.id], hidden: next }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        window.alert(data.error ?? 'שמירת ההסתרה נכשלה, נסי שוב');
+        return;
+      }
+      const skipped = (data.skipped ?? [])[0] as { reason?: string } | undefined;
+      if (skipped) {
+        window.alert(
+          skipped.reason === 'gift'
+            ? 'זו תמונת מתנה - אי אפשר להסתיר אותה. קודם מבטלים את המתנה.'
+            : 'הלקוחה כבר סימנה את התמונה הזו, ולכן אי אפשר להסתיר אותה.'
+        );
+        return;
+      }
+      // רק אם השרת באמת עדכן את התמונה (למשל לא נמחקה בינתיים בלשונית אחרת)
+      if (!(data.updated ?? []).includes(photo.id)) {
+        window.alert('התמונה לא עודכנה - רענני את הדף ונסי שוב');
+        return;
+      }
+      setExistingPhotos((prev) => (prev ?? []).map((p) => (p.id === photo.id ? { ...p, isHidden: next } : p)));
+    } catch {
+      window.alert('שמירת ההסתרה נכשלה - בדקי את החיבור לאינטרנט');
+    } finally {
+      setTogglingHiddenId(null);
     }
   }
 
@@ -477,7 +521,25 @@ export default function UploadPage({ params }: UploadPageProps) {
             והיא לא נספרת במכסת החבילה ולא בחיוב על תמונות נוספות.
             {existingPhotos.some((p) => p.isGift) && ` (${existingPhotos.filter((p) => p.isGift).length} מסומנות כמתנה)`}
             {existingPhotos.some((p) => p.isPick) && ` · ⭐ ${existingPhotos.filter((p) => p.isPick).length} מומלצות`}
+            {existingPhotos.some((p) => p.isHidden) && ` · 🙈 ${existingPhotos.filter((p) => p.isHidden).length} מוסתרות מהלקוחה`}
           </p>
+          {existingPhotos.some((p) => !p.needsProcessing) && (
+            <div
+              style={{
+                display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem', flexWrap: 'wrap',
+                background: theme.warningBg, border: `1px solid ${theme.gold}`, color: theme.warningText,
+                borderRadius: 6, padding: '0.6rem 0.85rem', fontSize: 13, marginBottom: '0.75rem',
+              }}
+            >
+              <span>🧹 לפני ששולחים ללקוחה: בדיקת תמונות כמעט כפולות ותמונות שאולי מטושטשות, והסתרה שלהן בלחיצה.</span>
+              <Link
+                href={`/dashboard/galleries/${galleryId}/before-send`}
+                style={{ ...goldButtonStyle, textDecoration: 'none', display: 'inline-flex', alignItems: 'center' }}
+              >
+                לבדיקה
+              </Link>
+            </div>
+          )}
           {processingCount > 0 && (
             <p style={{ color: theme.warningText, fontSize: 12, marginBottom: '0.75rem' }}>
               {processingCount} תמונות עדיין בעיבוד (יצירת סימן מים) ולא מוצגות ללקוחה - העיבוד ינוסה שוב אוטומטית.
@@ -527,8 +589,22 @@ export default function UploadPage({ params }: UploadPageProps) {
                     alt=""
                     loading="lazy"
                     decoding="async"
-                    style={{ width: '100%', aspectRatio: '3/4', objectFit: 'cover', display: 'block' }}
+                    style={{
+                      width: '100%', aspectRatio: '3/4', objectFit: 'cover', display: 'block',
+                      opacity: photo.isHidden ? 0.3 : 1,
+                    }}
                   />
+                  {photo.isHidden && (
+                    <span
+                      style={{
+                        position: 'absolute', bottom: photo.note ? 22 : 6, insetInline: 6, textAlign: 'center',
+                        background: 'rgba(0,0,0,0.75)', color: theme.warningText, fontSize: 10,
+                        padding: '2px 6px', borderRadius: 4,
+                      }}
+                    >
+                      🙈 מוסתרת מהלקוחה
+                    </span>
+                  )}
                   {statusLabel && (
                     <span
                       style={{
@@ -609,6 +685,26 @@ export default function UploadPage({ params }: UploadPageProps) {
                   >
                     🗑
                   </button>
+                  {hiddenAvailable && !photo.needsProcessing && (
+                    <button
+                      type="button"
+                      onClick={() => toggleHidden(photo)}
+                      disabled={togglingHiddenId === photo.id}
+                      title={photo.isHidden ? 'מוסתרת מהלקוחה · לחצי להחזרה' : 'הסתרה מהלקוחה (בלי למחוק)'}
+                      aria-label={photo.isHidden ? 'החזרת התמונה ללקוחה' : 'הסתרת התמונה מהלקוחה'}
+                      aria-pressed={!!photo.isHidden}
+                      style={{
+                        position: 'absolute', top: 102, right: 6, cursor: 'pointer',
+                        width: 26, height: 26, borderRadius: '50%', fontSize: 13,
+                        display: 'flex', alignItems: 'center', justifyContent: 'center',
+                        border: `1px solid ${photo.isHidden ? theme.gold : 'rgba(255,255,255,0.4)'}`,
+                        background: photo.isHidden ? theme.warningBg : 'rgba(0,0,0,0.55)',
+                        opacity: togglingHiddenId === photo.id ? 0.4 : photo.isHidden ? 1 : 0.85,
+                      }}
+                    >
+                      {photo.isHidden ? '🙈' : '👁'}
+                    </button>
+                  )}
                   {photo.note && (
                     <button
                       onClick={() => openReplyEditor(photo)}

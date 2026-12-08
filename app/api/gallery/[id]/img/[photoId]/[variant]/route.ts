@@ -5,6 +5,7 @@ import { requireGallerySession } from '@/lib/gallerySession';
 import { loadGalleryViewAccess } from '@/lib/galleryAccess';
 import { downloadToBuffer } from '@/lib/r2';
 import { isPhotoVariant, photoKeysForVariant } from '@/lib/stablePhotoUrl';
+import { isMissingColumnError } from '@/lib/gender';
 
 // מגיש תמונת תצוגה (עם סימן מים) בכתובת קבועה - ראו lib/stablePhotoUrl.ts למה
 // זה חשוב לסינוני אינטרנט. מותר ללקוחה עם עוגיית גלריה תקפה (ובגלריה שעוד
@@ -51,25 +52,33 @@ export async function GET(
     return NextResponse.json({ error: 'לא נמצא' }, { status: 404 });
   }
 
-  const session = requireGallerySession(req, galleryId);
+  // הצלמת קודמת: גם אם יש בדפדפן שלה עוגיית גלריה (למשל אחרי שנכנסה כלקוחה
+  // לבדיקה), היא עדיין צריכה לראות תמונות מוסתרות במסך "לפני שליחה".
+  const isPhotographer = await isOwningPhotographer(galleryId, gallery.photographer_id);
+  const session = isPhotographer ? null : requireGallerySession(req, galleryId);
   if (session) {
     const access = await loadGalleryViewAccess(supabaseAdmin, galleryId, gallery);
     if (!access.ok) return NextResponse.json({ error: 'תוקף הגלריה פג' }, { status: 410 });
-  } else if (!(await isOwningPhotographer(galleryId, gallery.photographer_id))) {
+  } else if (!isPhotographer) {
     return NextResponse.json({ error: 'לא מאומת' }, { status: 401 });
   }
 
-  const { data: photo } = await supabaseAdmin
-    .from('photos')
-    .select('file_path, thumbnail_path')
-    .eq('id', photoId)
-    .eq('gallery_id', galleryId)
-    .maybeSingle();
-  if (!photo) {
+  // hidden_from_client באותה שאילתה (משימה 25). עמודה חסרה (המיגרציה לא רצה) -
+  // שאילתה בלעדיה, אין מוסתרות. שגיאה אחרת - אין תמונה (404), לא חושפים.
+  const photoQuery = (columns: string) =>
+    supabaseAdmin.from('photos').select(columns).eq('id', photoId).eq('gallery_id', galleryId).maybeSingle();
+  type PhotoRow = { file_path: string; thumbnail_path: string | null; hidden_from_client?: boolean };
+  let { data: photo, error: photoError } = await photoQuery('file_path, thumbnail_path, hidden_from_client');
+  if (photoError && isMissingColumnError(photoError)) {
+    ({ data: photo } = await photoQuery('file_path, thumbnail_path'));
+  }
+  const row = photo as PhotoRow | null;
+  // תמונה שהצלמת הסתירה - ללקוחה היא פשוט לא קיימת (הצלמת עדיין רואה אותה)
+  if (!row || (session && row.hidden_from_client)) {
     return NextResponse.json({ error: 'לא נמצא' }, { status: 404 });
   }
 
-  for (const key of photoKeysForVariant(galleryId, photo, variant)) {
+  for (const key of photoKeysForVariant(galleryId, row, variant)) {
     const buffer = await downloadToBuffer(key);
     if (!buffer) continue;
     return new NextResponse(new Uint8Array(buffer), {

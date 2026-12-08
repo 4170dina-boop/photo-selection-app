@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { extractSelectionFromReplyText } from '@/lib/email';
+import { fetchClientPhotoNumbering } from '@/lib/hiddenQueries';
 
 const supabaseAdmin = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL as string,
@@ -76,19 +77,20 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
     return NextResponse.json({ error: 'אין בעלים מאומת לגלריה' }, { status: 400 });
   }
 
-  const { data: photos, error: photosError } = await supabaseAdmin
-    .from('photos')
-    .select('id')
-    .eq('gallery_id', galleryId)
-    .order('created_at', { ascending: true });
-
-  if (photosError) {
+  // אותו מספור בדיוק כמו בגלריה ובמייל הבחירה (lib/hiddenQueries.ts) - כולל
+  // סינון תמונות בלי סימן מים, ובלי תמונות שהצלמת הסתירה (משימה 25): מספר של
+  // תמונה מוסתרת לא נבחר.
+  let numbering: Awaited<ReturnType<typeof fetchClientPhotoNumbering>>;
+  try {
+    numbering = await fetchClientPhotoNumbering(supabaseAdmin, galleryId);
+  } catch (err) {
+    console.error('[email-reply] טעינת התמונות נכשלה:', err);
     return NextResponse.json({ error: 'לא ניתן לטעון את התמונות של הגלריה' }, { status: 500 });
   }
 
-  const result = extractSelectionFromReplyText(replyText, photos?.length ?? 0);
+  const result = extractSelectionFromReplyText(replyText, numbering.maxNumber);
   const validPhotoIds = result.selected
-    .map((number) => (photos ?? [])[number - 1]?.id)
+    .map((number) => numbering.idByNumber.get(number))
     .filter((id): id is string => Boolean(id));
 
   const { error: deleteError } = await supabaseAdmin

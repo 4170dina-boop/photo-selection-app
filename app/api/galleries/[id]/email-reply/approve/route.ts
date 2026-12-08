@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { createClient as createServerClient } from '@/lib/supabase/server';
+import { fetchClientPhotoNumbering } from '@/lib/hiddenQueries';
 
 const supabaseAdmin = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL as string,
@@ -70,23 +71,24 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
     return NextResponse.json({ error: 'לא נבחרו תמונות' }, { status: 400 });
   }
 
-  const { data: photos, error: photosError } = await supabaseAdmin
-    .from('photos')
-    .select('id')
-    .eq('gallery_id', galleryId)
-    .order('created_at', { ascending: true });
-
-  if (photosError || !photos) {
+  // אותו מספור כמו בגלריה ובמייל הבחירה (lib/hiddenQueries.ts). רק תמונות
+  // שהלקוחה באמת רואה נשמרות - בלי מוסתרות (משימה 25) ובלי מזהים מגלריה אחרת.
+  let numbering: Awaited<ReturnType<typeof fetchClientPhotoNumbering>>;
+  try {
+    numbering = await fetchClientPhotoNumbering(supabaseAdmin, galleryId);
+  } catch (err) {
+    console.error('[email-reply/approve] טעינת התמונות נכשלה:', err);
     return NextResponse.json({ error: 'לא ניתן לטעון את התמונות של הגלריה' }, { status: 500 });
   }
+  const visibleIds = new Set(numbering.idByNumber.values());
 
   const finalPhotoIds = new Set<string>();
-  for (const id of selectedPhotoIds) finalPhotoIds.add(id);
-  if (selectedNumbers.length > 0) {
-    for (const n of selectedNumbers) {
-      const photo = photos[n - 1];
-      if (photo?.id) finalPhotoIds.add(photo.id);
-    }
+  for (const id of selectedPhotoIds) {
+    if (visibleIds.has(id)) finalPhotoIds.add(id);
+  }
+  for (const n of selectedNumbers) {
+    const id = numbering.idByNumber.get(n);
+    if (id) finalPhotoIds.add(id);
   }
 
   const validIds = [...finalPhotoIds];
@@ -120,6 +122,6 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
   return NextResponse.json({
     success: true,
     approvedCount: validIds.length,
-    totalPhotos: photos.length,
+    totalPhotos: numbering.idByNumber.size,
   });
 }

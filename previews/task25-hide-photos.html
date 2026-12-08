@@ -1,0 +1,432 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>משימה 25 - לפני שליחה והסתרת תמונות</title>
+    <style>
+      /* צבעים מ-lib/theme.ts (פלטת דינה שוורץ) */
+      :root {
+        --bg: #0f1626;
+        --panel: #161c2d;
+        --panel-input: #1b2236;
+        --border: rgba(232,224,210,0.11);
+        --border-light: rgba(232,224,210,0.22);
+        --text: #efe8db;
+        --muted: rgba(239,232,219,0.62);
+        --faint: rgba(239,232,219,0.38);
+        --gold: #c98f89;
+        --gold-bright: #e3b3ac;
+        --gold-text: #20120f;
+        --gold-tint: rgba(201,143,137,0.13);
+        --green: #7fae86;
+        --success-bg: rgba(127,174,134,0.12);
+        --success-text: #9bc6a2;
+        --warning-bg: rgba(201,143,137,0.14);
+        --warning-text: #e3b3ac;
+        --error-text: #d98a96;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0; background: #0a0f1b; color: var(--text);
+        font-family: system-ui, "Segoe UI", Arial, sans-serif;
+        display: flex; flex-wrap: wrap; gap: 32px; justify-content: center;
+        padding: 24px 12px 48px;
+      }
+      .col { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+      .caption { color: var(--muted); font-size: 13px; text-align: center; max-width: 380px; line-height: 1.5; }
+      .caption b { color: var(--gold-bright); }
+      .phone {
+        width: 390px; max-width: 100%; height: 800px; overflow-y: auto;
+        background: var(--bg); border: 1px solid var(--border-light); border-radius: 28px;
+        box-shadow: 0 20px 50px rgba(0,0,0,0.5);
+      }
+      .top {
+        position: sticky; top: 0; z-index: 2; background: var(--bg);
+        padding: 16px 16px 0; border-bottom: 1px solid var(--border);
+      }
+      .back { color: var(--muted); font-size: 13px; margin-bottom: 6px; }
+      h1 { font-family: Georgia, "David", serif; font-weight: 500; font-size: 22px; margin: 0 0 4px; }
+      .sub { color: var(--muted); font-size: 13px; margin-bottom: 12px; }
+      .tabs { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 10px; }
+      .tab {
+        flex: none; min-height: 44px; padding: 0 12px; border-radius: 4px;
+        border: 1px solid var(--border); background: transparent; color: var(--muted);
+        font-weight: 700; font-size: 13px; cursor: pointer; font-family: inherit;
+      }
+      .tab.on { border-color: var(--gold); color: var(--gold-bright); background: var(--gold-tint); }
+      .tab .n { font-weight: 400; opacity: .8; }
+      .body { padding: 14px 16px 24px; }
+      .note {
+        background: var(--panel); border: 1px solid var(--border); border-radius: 6px;
+        padding: 10px 12px; font-size: 13px; color: var(--muted); line-height: 1.55; margin-bottom: 14px;
+      }
+      .note b { color: var(--text); }
+      .summary { display: flex; gap: 8px; margin-bottom: 14px; }
+      .stat {
+        flex: 1; background: var(--panel); border: 1px solid var(--border); border-radius: 6px;
+        padding: 10px; text-align: center;
+      }
+      .stat .num { font-size: 22px; font-family: Georgia, serif; color: var(--gold-bright); }
+      .stat .lbl { font-size: 11.5px; color: var(--muted); }
+      .group {
+        background: var(--panel); border: 1px solid var(--border); border-radius: 8px;
+        padding: 12px; margin-bottom: 12px;
+      }
+      .group-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; gap: 8px; }
+      .group-title { font-size: 14px; font-weight: 700; }
+      .group-meta { font-size: 12px; color: var(--muted); }
+      .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+      .ph { position: relative; border-radius: 4px; overflow: hidden; border: 2px solid transparent; }
+      .ph.best { border-color: var(--green); }
+      .ph .img { aspect-ratio: 3/4; width: 100%; display: block; }
+      .ph.blur .img { filter: blur(2.5px); }
+      .ph .num {
+        position: absolute; top: 4px; inset-inline-start: 4px; background: rgba(15,22,38,.8);
+        color: var(--text); font-size: 11px; padding: 1px 6px; border-radius: 3px;
+      }
+      .ph .tag {
+        position: absolute; bottom: 38px; inset-inline-start: 4px; font-size: 10.5px; padding: 2px 6px; border-radius: 3px;
+      }
+      .tag.good { background: var(--success-bg); color: var(--success-text); backdrop-filter: blur(4px); }
+      .tag.warn { background: rgba(15,22,38,.75); color: var(--warning-text); }
+      .ph.hidden .img { opacity: .25; }
+      .ph .hidden-badge {
+        display: none; position: absolute; inset: 0 0 34px; align-items: center; justify-content: center;
+        flex-direction: column; font-size: 12px; color: var(--muted); gap: 2px;
+      }
+      .ph.hidden .hidden-badge { display: flex; }
+      .ph .btn {
+        width: 100%; min-height: 34px; border: none; border-top: 1px solid var(--border);
+        background: var(--panel-input); color: var(--muted); font-size: 12px; font-weight: 700;
+        cursor: pointer; font-family: inherit;
+      }
+      .ph.hidden .btn { color: var(--gold-bright); }
+      .gold-btn {
+        background: linear-gradient(135deg, var(--gold-bright), var(--gold)); color: var(--gold-text);
+        border: none; border-radius: 4px; padding: 0 14px; min-height: 44px; font-weight: 700;
+        font-size: 13px; cursor: pointer; font-family: inherit;
+      }
+      .outline-btn {
+        background: transparent; border: 1px solid var(--border); color: var(--muted);
+        border-radius: 4px; padding: 0 12px; min-height: 44px; font-weight: 700; font-size: 13px;
+        cursor: pointer; font-family: inherit;
+      }
+      .small { min-height: 36px; font-size: 12px; padding: 0 10px; }
+      .footer {
+        position: sticky; bottom: 0; background: var(--bg); border-top: 1px solid var(--border);
+        padding: 12px 16px; display: flex; gap: 8px; align-items: center; justify-content: space-between;
+      }
+      .footer .info { font-size: 12.5px; color: var(--muted); }
+      .footer .info b { color: var(--text); }
+      .section { display: none; }
+      .section.on { display: block; }
+      .empty { text-align: center; color: var(--faint); padding: 30px 0; font-size: 13px; }
+      .toast {
+        position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: var(--panel);
+        border: 1px solid var(--border-light); color: var(--text); padding: 10px 16px; border-radius: 6px;
+        font-size: 13px; opacity: 0; transition: opacity .25s; pointer-events: none;
+      }
+      .toast.show { opacity: 1; }
+      /* מסך 2: הגלריה הרגילה של הצלמת */
+      .filter { display: flex; gap: 6px; margin-bottom: 12px; flex-wrap: wrap; }
+      .chip {
+        min-height: 36px; padding: 0 10px; border-radius: 18px; border: 1px solid var(--border);
+        background: transparent; color: var(--muted); font-size: 12px; cursor: pointer; font-family: inherit;
+      }
+      .chip.on { border-color: var(--gold); color: var(--gold-bright); background: var(--gold-tint); }
+      .grid4 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+      .g { position: relative; border-radius: 4px; overflow: hidden; }
+      .g .img { aspect-ratio: 1; width: 100%; display: block; }
+      .g.hidden .img { opacity: .3; }
+      .g .eye {
+        position: absolute; top: 4px; inset-inline-end: 4px; width: 32px; height: 32px; border-radius: 50%;
+        background: rgba(15,22,38,.75); border: 1px solid var(--border-light); color: var(--text);
+        font-size: 14px; display: flex; align-items: center; justify-content: center; cursor: pointer;
+      }
+      .g .hlabel {
+        display: none; position: absolute; bottom: 4px; inset-inline-start: 4px; right: 4px;
+        background: rgba(15,22,38,.85); color: var(--warning-text); font-size: 10.5px; padding: 2px 5px; border-radius: 3px; text-align: center;
+      }
+      .g.hidden .hlabel { display: block; }
+      .banner {
+        background: var(--warning-bg); border: 1px solid var(--gold); color: var(--warning-text);
+        border-radius: 6px; padding: 10px 12px; font-size: 13px; margin-bottom: 12px;
+        display: flex; justify-content: space-between; align-items: center; gap: 8px;
+      }
+      /* מסך 3: הלקוחה */
+      .client-head { text-align: center; padding: 22px 16px 12px; border-bottom: 1px solid var(--border); }
+      .client-head .logo { font-family: Georgia, serif; color: var(--gold-bright); font-size: 15px; letter-spacing: 2px; }
+      .client-head h2 { font-family: Georgia, "David", serif; font-weight: 500; margin: 8px 0 4px; font-size: 22px; }
+      .client-head .meta { color: var(--muted); font-size: 13px; }
+    </style>
+  </head>
+  <body>
+    <!-- ===================== מסך 1: "לפני שליחה" ===================== -->
+    <div class="col">
+      <div class="caption"><b>מסך 1 - "🧹 לפני שליחה"</b> (צלמת). נפתח מדף הגלריה לפני ששולחים ללקוחה. המערכת <b>מציעה</b>, הצלמת מחליטה. אפשר ללחוץ על הכפתורים.</div>
+      <div class="phone" id="p1">
+        <div class="top">
+          <div class="back">→ חזרה לגלריה</div>
+          <h1>🧹 לפני שליחה</h1>
+          <div class="sub">משפחת כהן · 430 תמונות</div>
+          <div class="tabs">
+            <button class="tab on" data-tab="dups">כמעט כפולות <span class="n">(3 קבוצות)</span></button>
+            <button class="tab" data-tab="blur">אולי מטושטשות <span class="n">(4)</span></button>
+            <button class="tab" data-tab="hidden">מוסתרות <span class="n" id="hiddenCount">(0)</span></button>
+          </div>
+        </div>
+        <div class="body">
+          <div class="note">💡 <b>שום תמונה לא נמחקת.</b> תמונה מוסתרת נשארת אצלך, הלקוחה פשוט לא רואה אותה. אפשר להחזיר בכל רגע.</div>
+
+          <!-- כמעט כפולות -->
+          <div class="section on" id="sec-dups">
+            <div class="summary">
+              <div class="stat"><div class="num">3</div><div class="lbl">קבוצות דומות</div></div>
+              <div class="stat"><div class="num">10</div><div class="lbl">תמונות בקבוצות</div></div>
+              <div class="stat"><div class="num" id="dupHidden">0</div><div class="lbl">הוסתרו</div></div>
+            </div>
+
+            <div class="group" data-group="1">
+              <div class="group-head">
+                <div><div class="group-title">קבוצה 1 · 4 תמונות</div><div class="group-meta">רצף מאותה שנייה</div></div>
+                <button class="outline-btn small keep-best">להשאיר רק את ✓</button>
+              </div>
+              <div class="grid">
+                <div class="ph best" data-id="112"><canvas class="img" data-c="1"></canvas><span class="num">112</span><span class="tag good">✓ הכי חדה</span><div class="hidden-badge">🙈<span>מוסתרת</span></div><button class="btn">🙈 הסתרה</button></div>
+                <div class="ph" data-id="113"><canvas class="img" data-c="2"></canvas><span class="num">113</span><div class="hidden-badge">🙈<span>מוסתרת</span></div><button class="btn">🙈 הסתרה</button></div>
+                <div class="ph" data-id="114"><canvas class="img" data-c="3"></canvas><span class="num">114</span><div class="hidden-badge">🙈<span>מוסתרת</span></div><button class="btn">🙈 הסתרה</button></div>
+                <div class="ph" data-id="115"><canvas class="img" data-c="4"></canvas><span class="num">115</span><div class="hidden-badge">🙈<span>מוסתרת</span></div><button class="btn">🙈 הסתרה</button></div>
+              </div>
+            </div>
+
+            <div class="group" data-group="2">
+              <div class="group-head">
+                <div><div class="group-title">קבוצה 2 · 3 תמונות</div><div class="group-meta">אותה תנוחה</div></div>
+                <button class="outline-btn small keep-best">להשאיר רק את ✓</button>
+              </div>
+              <div class="grid">
+                <div class="ph" data-id="207"><canvas class="img" data-c="5"></canvas><span class="num">207</span><div class="hidden-badge">🙈<span>מוסתרת</span></div><button class="btn">🙈 הסתרה</button></div>
+                <div class="ph best" data-id="208"><canvas class="img" data-c="6"></canvas><span class="num">208</span><span class="tag good">✓ הכי חדה</span><div class="hidden-badge">🙈<span>מוסתרת</span></div><button class="btn">🙈 הסתרה</button></div>
+                <div class="ph" data-id="209"><canvas class="img" data-c="7"></canvas><span class="num">209</span><div class="hidden-badge">🙈<span>מוסתרת</span></div><button class="btn">🙈 הסתרה</button></div>
+              </div>
+            </div>
+
+            <div class="group" data-group="3">
+              <div class="group-head">
+                <div><div class="group-title">קבוצה 3 · 3 תמונות</div><div class="group-meta">רצף מאותה שנייה</div></div>
+                <button class="outline-btn small keep-best">להשאיר רק את ✓</button>
+              </div>
+              <div class="grid">
+                <div class="ph best" data-id="341"><canvas class="img" data-c="8"></canvas><span class="num">341</span><span class="tag good">✓ הכי חדה</span><div class="hidden-badge">🙈<span>מוסתרת</span></div><button class="btn">🙈 הסתרה</button></div>
+                <div class="ph" data-id="342"><canvas class="img" data-c="9"></canvas><span class="num">342</span><div class="hidden-badge">🙈<span>מוסתרת</span></div><button class="btn">🙈 הסתרה</button></div>
+                <div class="ph" data-id="343"><canvas class="img" data-c="10"></canvas><span class="num">343</span><div class="hidden-badge">🙈<span>מוסתרת</span></div><button class="btn">🙈 הסתרה</button></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- מטושטשות -->
+          <div class="section" id="sec-blur">
+            <div class="note" style="margin-top:0">לפי ציון החדות שחושב בהעלאה. <b>זו רק הצעה</b> - לפעמים טשטוש הוא בכוונה (רקע, תנועה).</div>
+            <div class="group">
+              <div class="group-head">
+                <div class="group-title">4 תמונות עם חדות נמוכה</div>
+                <button class="outline-btn small" id="hideAllBlur">🙈 הסתרת כולן</button>
+              </div>
+              <div class="grid">
+                <div class="ph blur" data-id="23"><canvas class="img" data-c="11"></canvas><span class="num">23</span><span class="tag warn">חדות 12%</span><div class="hidden-badge">🙈<span>מוסתרת</span></div><button class="btn">🙈 הסתרה</button></div>
+                <div class="ph blur" data-id="88"><canvas class="img" data-c="12"></canvas><span class="num">88</span><span class="tag warn">חדות 18%</span><div class="hidden-badge">🙈<span>מוסתרת</span></div><button class="btn">🙈 הסתרה</button></div>
+                <div class="ph blur" data-id="156"><canvas class="img" data-c="13"></canvas><span class="num">156</span><span class="tag warn">חדות 21%</span><div class="hidden-badge">🙈<span>מוסתרת</span></div><button class="btn">🙈 הסתרה</button></div>
+                <div class="ph blur" data-id="402"><canvas class="img" data-c="14"></canvas><span class="num">402</span><span class="tag warn">חדות 25%</span><div class="hidden-badge">🙈<span>מוסתרת</span></div><button class="btn">🙈 הסתרה</button></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- מוסתרות -->
+          <div class="section" id="sec-hidden">
+            <div class="group">
+              <div class="group-head">
+                <div class="group-title">תמונות שהלקוחה לא רואה</div>
+                <button class="outline-btn small" id="restoreAll">↩ החזרת כולן</button>
+              </div>
+              <div class="grid" id="hiddenGrid"></div>
+              <div class="empty" id="hiddenEmpty">עוד לא הוסתרה אף תמונה</div>
+            </div>
+          </div>
+        </div>
+        <div class="footer">
+          <div class="info">הלקוחה תראה <b id="visibleCount">430</b> מתוך 430</div>
+          <button class="gold-btn">✓ סיימתי, לשליחה</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===================== מסך 2: הגלריה של הצלמת ===================== -->
+    <div class="col">
+      <div class="caption"><b>מסך 2 - הגלריה הרגילה</b> (צלמת). כפתור 👁 קטן על כל תמונה להסתרה ידנית, סינון "מוסתרות", ובאנר שמזמין לבדיקה לפני שליחה.</div>
+      <div class="phone">
+        <div class="top" style="padding-bottom:12px">
+          <div class="back">→ כל הגלריות</div>
+          <h1>משפחת כהן</h1>
+          <div class="sub" style="margin:0">430 תמונות · <span style="color:var(--warning-text)">🙈 6 מוסתרות</span></div>
+        </div>
+        <div class="body">
+          <div class="banner">
+            <span>🧹 נמצאו 3 קבוצות כמעט כפולות ו-4 שאולי מטושטשות</span>
+            <button class="gold-btn small">בדיקה</button>
+          </div>
+          <div class="filter">
+            <button class="chip on">הכל (430)</button>
+            <button class="chip">⭐ מומלצות</button>
+            <button class="chip">🙈 מוסתרות (6)</button>
+          </div>
+          <div class="grid4" id="g2"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===================== מסך 3: הלקוחה ===================== -->
+    <div class="col">
+      <div class="caption"><b>מסך 3 - מה שהלקוחה רואה.</b> התמונות המוסתרות פשוט לא קיימות אצלה: לא בגלריה, לא בספירה, לא בבחירה, ולא ב-API (הסינון בשרת).</div>
+      <div class="phone">
+        <div class="client-head">
+          <div class="logo">DINA SCHWARTZ</div>
+          <h2>משפחת כהן</h2>
+          <div class="meta">424 תמונות · כלולות בחבילה: 30</div>
+        </div>
+        <div class="body">
+          <div class="grid4" id="g3"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="toast" id="toast"></div>
+
+    <script>
+      // תמונות דוגמה: ציור מופשט על canvas (בלי קבצים חיצוניים)
+      const palettes = [
+        ['#3b4a6b','#c98f89','#efe8db'], ['#2c3a55','#e3b3ac','#7fae86'], ['#4a3b55','#c98f89','#8fa8c9'],
+        ['#2f4858','#e3b3ac','#efe8db'], ['#40334f','#7fae86','#e3b3ac'], ['#263a4f','#c98f89','#d9c7a8'],
+      ];
+      function paint(cv, seed) {
+        const w = cv.width = 120, h = cv.height = cv.classList.contains('img') && cv.closest('.g') ? 120 : 160;
+        const ctx = cv.getContext('2d');
+        const p = palettes[seed % palettes.length];
+        const gr = ctx.createLinearGradient(0, 0, w, h);
+        gr.addColorStop(0, p[0]); gr.addColorStop(1, '#0f1626');
+        ctx.fillStyle = gr; ctx.fillRect(0, 0, w, h);
+        let s = seed * 9301 + 49297;
+        const rnd = () => ((s = (s * 9301 + 49297) % 233280) / 233280);
+        for (let i = 0; i < 3; i++) {
+          ctx.globalAlpha = 0.55;
+          ctx.fillStyle = p[1 + (i % 2)];
+          ctx.beginPath();
+          ctx.arc(w * (0.3 + rnd() * 0.4), h * (0.35 + rnd() * 0.4), 14 + rnd() * 18, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+      }
+      // קבוצות כפולות - אותו seed בערך, כדי שייראו דומות
+      document.querySelectorAll('canvas[data-c]').forEach((cv) => {
+        const c = +cv.dataset.c;
+        const seed = c <= 4 ? 1 : c <= 7 ? 2 : c <= 10 ? 3 : c;
+        paint(cv, seed);
+      });
+
+      // מסך 2 ו-3
+      const hiddenDemo = new Set([2, 5, 7, 10]);
+      const g2 = document.getElementById('g2'), g3 = document.getElementById('g3');
+      for (let i = 1; i <= 15; i++) {
+        const d = document.createElement('div');
+        d.className = 'g' + (hiddenDemo.has(i) ? ' hidden' : '');
+        d.innerHTML = '<canvas class="img"></canvas><button class="eye" title="הסתרה מהלקוחה">' + (hiddenDemo.has(i) ? '🙈' : '👁') + '</button><span class="hlabel">מוסתרת מהלקוחה</span>';
+        g2.appendChild(d);
+        paint(d.querySelector('canvas'), i + 20);
+        d.querySelector('.eye').onclick = () => {
+          d.classList.toggle('hidden');
+          d.querySelector('.eye').textContent = d.classList.contains('hidden') ? '🙈' : '👁';
+          toast(d.classList.contains('hidden') ? 'התמונה הוסתרה מהלקוחה' : 'התמונה חזרה לגלריה של הלקוחה');
+        };
+      }
+      for (let i = 1; i <= 15; i++) {
+        if (hiddenDemo.has(i)) continue;
+        const d = document.createElement('div');
+        d.className = 'g';
+        d.innerHTML = '<canvas class="img"></canvas>';
+        g3.appendChild(d);
+        paint(d.querySelector('canvas'), i + 20);
+      }
+
+      // מסך 1 - טאבים
+      document.querySelectorAll('.tab').forEach((t) => {
+        t.onclick = () => {
+          document.querySelectorAll('.tab').forEach((x) => x.classList.remove('on'));
+          document.querySelectorAll('.section').forEach((x) => x.classList.remove('on'));
+          t.classList.add('on');
+          document.getElementById('sec-' + t.dataset.tab).classList.add('on');
+        };
+      });
+
+      // מסך 1 - הסתרה/החזרה
+      const TOTAL = 430;
+      function setHidden(ph, hidden) {
+        ph.classList.toggle('hidden', hidden);
+        ph.querySelector('.btn').textContent = hidden ? '↩ החזרה' : '🙈 הסתרה';
+      }
+      function refresh() {
+        const all = [...document.querySelectorAll('#sec-dups .ph, #sec-blur .ph')];
+        const hidden = all.filter((p) => p.classList.contains('hidden'));
+        document.getElementById('hiddenCount').textContent = '(' + hidden.length + ')';
+        document.getElementById('visibleCount').textContent = TOTAL - hidden.length;
+        document.getElementById('dupHidden').textContent =
+          document.querySelectorAll('#sec-dups .ph.hidden').length;
+        const hg = document.getElementById('hiddenGrid');
+        hg.innerHTML = '';
+        hidden.forEach((p) => {
+          const c = p.cloneNode(true);
+          c.classList.remove('best');
+          const tag = c.querySelector('.tag.good'); if (tag) tag.remove();
+          const src = p.querySelector('canvas'), dst = c.querySelector('canvas');
+          dst.width = src.width; dst.height = src.height; dst.getContext('2d').drawImage(src, 0, 0);
+          c.querySelector('.btn').onclick = () => { setHidden(p, false); refresh(); toast('התמונה ' + p.dataset.id + ' חזרה ללקוחה'); };
+          hg.appendChild(c);
+        });
+        document.getElementById('hiddenEmpty').style.display = hidden.length ? 'none' : 'block';
+      }
+      document.querySelectorAll('#sec-dups .ph, #sec-blur .ph').forEach((ph) => {
+        ph.querySelector('.btn').onclick = () => {
+          const h = !ph.classList.contains('hidden');
+          setHidden(ph, h); refresh();
+          toast(h ? 'תמונה ' + ph.dataset.id + ' הוסתרה מהלקוחה' : 'תמונה ' + ph.dataset.id + ' חזרה ללקוחה');
+        };
+      });
+      document.querySelectorAll('.keep-best').forEach((b) => {
+        b.onclick = () => {
+          const g = b.closest('.group');
+          let n = 0;
+          g.querySelectorAll('.ph').forEach((ph) => {
+            const h = !ph.classList.contains('best');
+            if (h && !ph.classList.contains('hidden')) n++;
+            setHidden(ph, h);
+          });
+          refresh(); toast(n + ' תמונות הוסתרו, נשארה רק החדה ביותר');
+        };
+      });
+      document.getElementById('hideAllBlur').onclick = () => {
+        document.querySelectorAll('#sec-blur .ph').forEach((ph) => setHidden(ph, true));
+        refresh(); toast('4 תמונות הוסתרו מהלקוחה');
+      };
+      document.getElementById('restoreAll').onclick = () => {
+        document.querySelectorAll('#sec-dups .ph, #sec-blur .ph').forEach((ph) => setHidden(ph, false));
+        refresh(); toast('כל התמונות חזרו ללקוחה');
+      };
+
+      let tt;
+      function toast(msg) {
+        const t = document.getElementById('toast');
+        t.textContent = msg; t.classList.add('show');
+        clearTimeout(tt); tt = setTimeout(() => t.classList.remove('show'), 1800);
+      }
+    </script>
+  </body>
+</html>

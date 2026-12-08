@@ -92,6 +92,8 @@ interface GalleryPageProps {
 
 interface GalleryPhoto {
   id: string;
+  // "תמונה N" - מהשרת, יציב גם כשהצלמת מסתירה תמונות (lib/beforeSend.ts)
+  number?: number;
   thumbnailUrl: string | null;
   fullUrl: string | null;
   original_filename: string;
@@ -1870,7 +1872,8 @@ export default function GalleryPage({ params }: GalleryPageProps) {
     // הסרת בחירה/"אולי" - הודעה עם "בטל" שמחזירה את הסימון הקודם (דרך אותה
     // setPhotoStatus, בגרסה העדכנית שלה - liveRef). לא אחרי ה"בטל" עצמו.
     if (next === null && current && !options.silentUndo) {
-      const n = photos.findIndex((p) => p.id === photoId) + 1;
+      const index = photos.findIndex((p) => p.id === photoId);
+      const n = photos[index]?.number || index + 1;
       notify({
         type: 'success',
         key: 'undo-remove',
@@ -2362,8 +2365,10 @@ export default function GalleryPage({ params }: GalleryPageProps) {
   const burstsById = burstMembers(photos);
   const owner = participants.find((p) => p.isOwner);
   // מספר רץ קבוע לכל תמונה (מקום ברשימה המלאה, לא ברשימה המסוננת) - מוצג
-  // ללקוחה במקום שם הקובץ המקורי (IMG_1234.JPG).
-  const photoNumberById = new Map(photos.map((p, i) => [p.id, i + 1]));
+  // ללקוחה במקום שם הקובץ המקורי (IMG_1234.JPG). השרת שולח את המספר (number),
+  // שנקבע לפני הוצאת התמונות שהצלמת הסתירה - כך הוא זהה למספר במייל הבחירה.
+  // גרסה ישנה של השרת (בלי number) - המקום ברשימה, כמו קודם.
+  const photoNumberById = new Map(photos.map((p, i) => [p.id, p.number || i + 1]));
   const isOwner = myParticipant?.isOwner ?? false;
   // "✨ כל תמונה נוספת: X ₪" - רק כשיש מחיר לתמונה נוספת
   const extraLabel = packageInfo && priceDisplay.showExtraCosts && Number(packageInfo.extraPrice) > 0 ? tr('info.extraPrice', { price: money(packageInfo.extraPrice) }) : null;
@@ -2729,7 +2734,7 @@ export default function GalleryPage({ params }: GalleryPageProps) {
           }}
         >
           <span>
-            {rich('resume.text', { n: <bdi dir="ltr">{resumeOffer.index + 1}</bdi> })}
+            {rich('resume.text', { n: <bdi dir="ltr">{photoNumberById.get(resumeOffer.photoId) ?? resumeOffer.index + 1}</bdi> })}
             {/* ההתקדמות בצפייה עברה מהכותרת לכאן (ולשורה העדינה מעל הגריד) */}
             {viewProgress.seen > 0 && (
               <span style={{ display: 'block', fontSize: 12, color: theme.textFaint }}>
@@ -3458,7 +3463,7 @@ export default function GalleryPage({ params }: GalleryPageProps) {
             <img
               ref={enlargedImgRef}
               src={photo.fullUrl}
-              alt={tr('common.photoN', { n: currentIndex + 1 })}
+              alt={tr('common.photoN', { n: photos[currentIndex]?.number || currentIndex + 1 })}
               draggable={false}
               decoding="async"
               onError={() => handleImageError(photo.id)}
@@ -3709,7 +3714,7 @@ export default function GalleryPage({ params }: GalleryPageProps) {
               // eslint-disable-next-line @next/next/no-img-element
               <img
                 src={photo.fullUrl}
-                alt={tr('common.photoN', { n: currentIndex + 1 })}
+                alt={tr('common.photoN', { n: photos[currentIndex]?.number || currentIndex + 1 })}
                 draggable={false}
                 decoding="async"
                 onError={() => handleImageError(photo.id)}

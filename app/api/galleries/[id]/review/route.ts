@@ -4,6 +4,7 @@ import { createClient as createAdminClient } from '@supabase/supabase-js';
 import { getPresignedDownloadUrl } from '@/lib/r2';
 import { fetchGiftPhotos } from '@/lib/giftQueries';
 import { fetchPickedPhotoIds } from '@/lib/pickQueries';
+import { fetchHiddenPhotoIds } from '@/lib/hiddenQueries';
 import { gridThumbKey, hasWatermarkedThumbnail, needsGridThumbBackfill } from '@/lib/uploadPolicy';
 import { fetchPhotoNavFields } from '@/lib/chapterQueries';
 import { stablePhotoUrl } from '@/lib/stablePhotoUrl';
@@ -70,6 +71,8 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
   // תיפול אם המיגרציה של is_gift עוד לא רצה.
   const giftById = new Map((await fetchGiftPhotos(supabaseAdmin, [params.id])).map((g) => [g.id, g]));
   const picks = await fetchPickedPhotoIds(supabaseAdmin, params.id);
+  // 🙈 תמונות שהוסתרו מהלקוחה (lib/hiddenQueries.ts) - best-effort, כמו ההמלצות
+  const hidden = await fetchHiddenPhotoIds(supabaseAdmin, params.id);
   // פרק / שעת צילום / חתימת דמיון (lib/chapterQueries.ts) - אותו דפוס best-effort.
   // navAvailable=false = המיגרציה של הפרקים לא רצה: אין השלמת phash ואין ממשק פרקים.
   const nav = await fetchPhotoNavFields(supabaseAdmin, params.id);
@@ -102,6 +105,7 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
         isGift: giftById.has(photo.id),
         giftMessage: giftById.get(photo.id)?.gift_message ?? null,
         isPick: picks.ids.has(photo.id),
+        isHidden: hidden.ids.has(photo.id),
         chapterId: nav.byPhoto.get(photo.id)?.chapterId ?? null,
         takenAt: nav.byPhoto.get(photo.id)?.takenAt ?? null,
         // יש תמונת גריד אבל עוד אין חתימת דמיון - דף ההעלאה משלים ברקע (/process?mode=phash)
@@ -111,5 +115,5 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
     })
   );
 
-  return NextResponse.json({ photos, navAvailable: nav.available });
+  return NextResponse.json({ photos, navAvailable: nav.available, hiddenAvailable: hidden.available });
 }

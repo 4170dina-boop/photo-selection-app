@@ -6,6 +6,7 @@ import { checkGalleryWritable } from '@/lib/galleryAccess';
 import { downloadToBuffer } from '@/lib/r2';
 import { hasWatermarkedThumbnail } from '@/lib/uploadPolicy';
 import { fetchGiftPhotos } from '@/lib/giftQueries';
+import { fetchHiddenPhotoIds } from '@/lib/hiddenQueries';
 import { fetchAllPages } from '@/lib/fetchAllPages';
 import { isMissingFunctionError } from '@/lib/rpcErrors';
 
@@ -119,7 +120,12 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
     console.error('[ai-picks] טעינת התמונות נכשלה:', err);
     return NextResponse.json({ error: 'הניתוח לא הצליח כרגע - ההרצה לא נספרה, נסי שוב בעוד כמה דקות' }, { status: 502 });
   }
-  const photos = allPhotos.filter(hasWatermarkedThumbnail);
+  // בלי תמונות שהצלמת הסתירה (משימה 25) - לא מציעים ללקוחה מה שהיא לא רואה
+  const hidden = await fetchHiddenPhotoIds(supabaseAdmin, galleryId);
+  if (hidden.failed) {
+    return NextResponse.json({ error: 'הניתוח לא הצליח כרגע - ההרצה לא נספרה, נסי שוב בעוד כמה דקות' }, { status: 502 });
+  }
+  const photos = allPhotos.filter((p) => hasWatermarkedThumbnail(p) && !hidden.ids.has(p.id));
   if (photos.length === 0) {
     return NextResponse.json({ error: 'אין עדיין תמונות בגלריה' }, { status: 400 });
   }

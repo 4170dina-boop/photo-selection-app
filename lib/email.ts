@@ -276,12 +276,15 @@ export async function sendSelectionEmailWithAttachments(params: {
   totalPhotos: number;
   rangeFrom: number;
   rangeTo: number;
+  // האם התמונות מחולקות לכמה מיילים. ברירת מחדל: לפי הטווח. כשהצלמת הסתירה
+  // תמונות (משימה 25) יש "חורים" במספור, ולכן השולחת מעבירה את זה במפורש.
+  isSplit?: boolean;
   isTest?: boolean;
   photos: { filename: string; base64Content: string }[];
   replyTo?: string;
 }): Promise<SendResult> {
   const range = params.rangeFrom === params.rangeTo ? `תמונה ${params.rangeFrom}` : `תמונות ${params.rangeFrom}–${params.rangeTo}`;
-  const isSplit = params.rangeFrom > 1 || params.rangeTo < params.totalPhotos;
+  const isSplit = params.isSplit ?? (params.rangeFrom > 1 || params.rangeTo < params.totalPhotos);
   const html = wrapEmailHtml({
     headerText: params.businessName,
     bodyHtml: `

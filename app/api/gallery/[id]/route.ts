@@ -5,6 +5,8 @@ import { BLUR_THRESHOLD } from '@/lib/sharpness';
 import { getPresignedDownloadUrl } from '@/lib/r2';
 import { fetchGiftPhotos } from '@/lib/giftQueries';
 import { fetchPickedPhotoIds } from '@/lib/pickQueries';
+import { fetchHiddenPhotoIds } from '@/lib/hiddenQueries';
+import { clientPhotoNumbers } from '@/lib/beforeSend';
 import { countBillableSelected } from '@/lib/gifts';
 import { hasWatermarkedThumbnail } from '@/lib/uploadPolicy';
 import { stablePhotoUrl } from '@/lib/stablePhotoUrl';
@@ -192,11 +194,21 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
   // תמונות מתנה (lib/gifts.ts) - אותו דפוס best-effort כמו sharpness_score למעלה.
   const giftById = new Map((await fetchGiftPhotos(supabaseAdmin, [galleryId])).map((g) => [g.id, g]));
   const picks = await fetchPickedPhotoIds(supabaseAdmin, galleryId);
+  const hidden = await fetchHiddenPhotoIds(supabaseAdmin, galleryId);
+  // תקלה בטעינת המוסתרות - לא ממשיכים עם רשימה ריקה (זה היה חושף אותן)
+  if (hidden.failed) {
+    return NextResponse.json({ error: 'טעינת הגלריה נכשלה, נסו שוב' }, { status: 500 });
+  }
 
   // רק תמונות שכבר עובדו (יש thumbnail עם סימן מים) - תמונה שהעיבוד שלה עוד
   // לא הסתיים או נכשל פשוט לא מוצגת, במקום ליפול חזרה למקור הנקי. דף ההעלאה
   // של הצלמת מפעיל עיבוד מחדש לתמונות כאלה.
-  const processedPhotos = (photosData ?? []).filter(hasWatermarkedThumbnail);
+  // המספר של כל תמונה ("תמונה N") נקבע לפני סינון המוסתרות (lib/beforeSend.ts,
+  // clientPhotoNumbers) - כדי שהסתרה לא תזיז מספרים שכבר נשלחו במייל הבחירה.
+  // ואז מוציאים את התמונות שהצלמת הסתירה (משימה 25) - הן לא נשלחות ללקוחה בכלל.
+  const allProcessed = (photosData ?? []).filter(hasWatermarkedThumbnail);
+  const photoNumbers = clientPhotoNumbers(allProcessed.map((p) => p.id));
+  const processedPhotos = allProcessed.filter((p) => !hidden.ids.has(p.id));
 
   // ניווט בגלריות גדולות (lib/chapterQueries.ts) - best-effort כמו למעלה: בלי
   // המיגרציה אין פרקים ואין רצפים, והלקוחה פשוט לא רואה צ'יפים/תגי "דומות".
@@ -233,6 +245,7 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
       // הגדולה קורית עכשיו בתוך ה-route של התמונה.
       return {
         id: photo.id,
+        number: photoNumbers.get(photo.id) ?? 0,
         thumbnailUrl: stablePhotoUrl(galleryId, photo.id, 'grid'),
         fullUrl: stablePhotoUrl(galleryId, photo.id, 'full'),
         original_filename: photo.original_filename,

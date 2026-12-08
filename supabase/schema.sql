@@ -3457,3 +3457,13 @@ for each row execute function protect_contract_columns();
 
 notify pgrst, 'reload schema';
 -- ===== סוף מיגרציה: חוזה דיגיטלי =====
+
+-- ===== מיגרציה: 🙈 הסתרת תמונות מהלקוחה (משימה 25) =====
+-- photos.hidden_from_client - הצלמת מסתירה תמונה (מטושטשת, כמעט כפולה) בלי למחוק
+-- אותה. הלקוחה לא מקבלת אותה בכלל: לא בגלריה, לא בכתובת התמונה, לא בבחירה ולא
+-- במייל הבחירה (הסינון בשרת). מספרי התמונות של הלקוחה לא משתנים בגלל הסתרה.
+-- נכתב ע"י הצלמת (session) - ה-RLS "photographers see own photos" כבר מכסה.
+-- בלי המיגרציה: אין תמונות מוסתרות, ולחיצה על "הסתרה" מציגה הודעה להריץ את ה-SQL.
+alter table photos add column if not exists hidden_from_client boolean default false not null;
+notify pgrst, 'reload schema';
+-- ===== סוף מיגרציה: 🙈 הסתרת תמונות מהלקוחה =====

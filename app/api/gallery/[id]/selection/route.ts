@@ -5,6 +5,7 @@ import { checkGalleryWritable } from '@/lib/galleryAccess';
 import { sendQuotaReachedEmail } from '@/lib/email';
 import { fetchClientGender } from '@/lib/gender';
 import { fetchGiftPhotos } from '@/lib/giftQueries';
+import { isPhotoHiddenFromClient } from '@/lib/hiddenQueries';
 import { countBillableSelected } from '@/lib/gifts';
 import { captureAmountDueBefore, syncPaidAtAfterTotalChange } from '@/lib/galleryPayments';
 
@@ -53,6 +54,12 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
     .single();
 
   if (!photo) {
+    return NextResponse.json({ error: 'תמונה לא נמצאה' }, { status: 404 });
+  }
+
+  // תמונה שהצלמת הסתירה (משימה 25) - אי אפשר לבחור אותה. ביטול (status=null)
+  // עדיין מותר, כדי שסימון ישן לא יישאר תקוע.
+  if (status !== null && (await isPhotoHiddenFromClient(supabaseAdmin, galleryId, photoId))) {
     return NextResponse.json({ error: 'תמונה לא נמצאה' }, { status: 404 });
   }
 
